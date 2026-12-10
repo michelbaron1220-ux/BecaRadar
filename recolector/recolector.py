@@ -234,7 +234,7 @@ def clasificar(nombre, descripcion):
     paises = [p for p in PAISES if sin_tildes(p) in texto]
     # "Tener título de pregrado" es un requisito de posgrado: no cuenta como beca de pregrado.
     texto_niveles = re.sub(r"(titulo|graduad\w*|egresad\w*|diploma|estudios|terminad\w*|culminad\w*|"
-                           r"finalizad\w*|completad\w*|cursad\w*)[^.]{0,30}(pregrado|bachiller)",
+                           r"finalizad\w*|completad\w*|cursad\w*|ultimo ano)[^.]{0,45}(pregrado|bachiller)",
                            "", texto)
     niveles = [n for n, palabras in NIVELES.items() if buscar(texto_niveles, palabras)]
     if not niveles and buscar(texto_niveles, PREGRADO_GENERAL):
