@@ -44,6 +44,7 @@ fun ListaBecasScreen(
     perfil: Perfil,
     onEditarPerfil: () -> Unit,
     onReintentar: () -> Unit,
+    onAbrirBeca: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (estado) {
@@ -74,7 +75,7 @@ fun ListaBecasScreen(
                 if (becas.isEmpty()) {
                     item { Text("Por ahora no hay becas vigentes. Vuelve a revisar pronto.") }
                 }
-                items(becas, key = { it.id }) { beca -> TarjetaBeca(beca) }
+                items(becas, key = { it.id }) { beca -> TarjetaBeca(beca) { onAbrirBeca(beca.id) } }
                 item { Creditos(estado.lista.fuentes) }
             }
         }
@@ -113,7 +114,7 @@ private fun Encabezado(
             }
         }
         Text(
-            "Verifica fechas y requisitos en la página oficial antes de postularte.",
+            AVISO_VERIFICAR,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
         )
@@ -121,8 +122,9 @@ private fun Encabezado(
 }
 
 @Composable
-private fun TarjetaBeca(beca: Beca) {
+private fun TarjetaBeca(beca: Beca, onClick: () -> Unit) {
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -134,8 +136,8 @@ private fun TarjetaBeca(beca: Beca) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text("País: ${beca.paises.joinToString().ifEmpty { "No indicado" }}")
-            Text("Nivel: ${textoNiveles(beca.niveles)}")
+            Text("País: ${textoPaises(beca)}")
+            Text("Nivel: ${textoNiveles(beca)}")
             Text(textoFecha(beca), fontWeight = FontWeight.SemiBold)
         }
     }
@@ -149,27 +151,6 @@ private fun Creditos(fuentes: List<Fuente>) {
         modifier = Modifier.padding(top = 8.dp),
     )
 }
-
-// ---------- Ayudas para mostrar textos ----------
-
-private val MESES = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
-
-// "2026-12-10" -> "10 dic 2026". Si no se puede, devuelve el texto tal cual.
-private fun fechaLegible(fecha: String): String {
-    val partes = fecha.split("-")
-    val mes = partes.getOrNull(1)?.toIntOrNull()
-    if (partes.size != 3 || mes == null || mes !in 1..12) return fecha
-    return "${partes[2].trimStart('0')} ${MESES[mes - 1]} ${partes[0]}"
-}
-
-private fun textoFecha(beca: Beca): String = when {
-    beca.fechaCierre.isNotEmpty() -> "Cierra: ${fechaLegible(beca.fechaCierre)}"
-    beca.fechaCierreTexto.isNotBlank() -> "Fecha: ${beca.fechaCierreTexto}"
-    else -> "Fecha: ver página oficial"
-}
-
-private fun textoNiveles(claves: List<String>): String =
-    Nivel.entries.filter { it.clave in claves }.joinToString { it.etiqueta }.ifEmpty { "No indicado" }
 
 @Preview(showBackground = true)
 @Composable
@@ -188,6 +169,7 @@ private fun ListaBecasScreenPreview() {
             perfil = Perfil("Ingeniería", Nivel.POSGRADO, Objetivo.ESTUDIAR_EXTERIOR, "Colombia"),
             onEditarPerfil = {},
             onReintentar = {},
+            onAbrirBeca = {},
         )
     }
 }
