@@ -33,7 +33,7 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
 
 ## Estado actual
 (Actualiza esta sección al terminar cada fase)
-- Fase actual: 3 (búsqueda y filtros)
+- Fase actual: 4 (favoritas "Mis becas")
 - Hecho: proyecto creado; SPEC.md v2 aprobado; Fase 1A terminada: el recolector corre a diario en GitHub Actions
   y publica https://michelbaron1220-ux.github.io/BecaRadar/becas.json (repo público michelbaron1220-ux/BecaRadar, rama main).
 - Fase 1B terminada y probada en el emulador: formulario de perfil guardado con DataStore + PerfilViewModel;
@@ -44,4 +44,7 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
 - Fase 2 terminada y probada: `DetalleBecaScreen` (aviso, enlace oficial con LocalUriHandler, fuente y licencia);
   navegación con Navigation Compose 2.9.0, rutas "lista" y "detalle/{id}" en `MainActivity.NavegacionBecas`.
   Textos compartidos en `ui/Textos.kt`.
-- Nota: la fuente de Bogotá trae pocas becas vigentes (4 en dic-2026); el usuario decidió seguir solo con ella por ahora.
+- Fase 3 terminada y probada: búsqueda por nombre y filtros país/nivel/área (`data/Filtros.kt`, `MenuFiltro` en
+  ListaBecasScreen). Recolector con 2 fuentes: Bogotá (4 vigentes) + Erasmus Mundus RSS (solo los 30 más recientes,
+  1 visita/día; el servidor responde 429 si se le pide mucho → el recolector reintenta). Ids estables ("bog-"/"em-" + hash),
+  necesarios para guardar favoritas.
