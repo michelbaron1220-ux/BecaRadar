@@ -33,8 +33,12 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
 
 ## Estado actual
 (Actualiza esta sección al terminar cada fase)
-- Fase actual: 1A (recolector)
-- Hecho: proyecto creado en Android Studio; SPEC.md v2 aprobado (datos reales + perfil);
-  `recolector/recolector.py` funciona en local con la fuente de Bogotá (genera `recolector/salida/becas.json`).
-- Pendiente 1A: la fuente de Bogotá trae muy pocas becas vigentes (4 en dic-2026) → decidir si se adelanta otra fuente;
-  luego GitHub (repo, Actions, Pages) con permiso del usuario.
+- Fase actual: 2 (detalle de beca)
+- Hecho: proyecto creado; SPEC.md v2 aprobado; Fase 1A terminada: el recolector corre a diario en GitHub Actions
+  y publica https://michelbaron1220-ux.github.io/BecaRadar/becas.json (repo público michelbaron1220-ux/BecaRadar, rama main).
+- Fase 1B terminada y probada en el emulador: formulario de perfil guardado con DataStore + PerfilViewModel;
+  `PerfilGuardadoScreen` es temporal (la reemplaza la lista en 1C).
+- Fase 1C terminada y probada: `ListaBecasScreen` descarga becas.json (HttpURLConnection + org.json, sin librerías),
+  guarda copia en filesDir y ordena con `ordenarPorPerfil`. Pendiente menor: varias becas salen con país "No indicado"
+  (la fuente no trae columna de país; el recolector lo adivina por palabras clave).
+- Nota: la fuente de Bogotá trae pocas becas vigentes (4 en dic-2026); el usuario decidió seguir solo con ella por ahora.
