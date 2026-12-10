@@ -9,10 +9,14 @@ Uso:  python recolector.py
 """
 
 import datetime
+import email.utils
+import hashlib
 import io
 import json
 import re
+import time
 import unicodedata
+import urllib.error
 import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
@@ -27,14 +31,34 @@ BOGOTA_API = f"https://datosabiertos.bogota.gov.co/api/3/action/package_show?id=
 BOGOTA_NOMBRE = "Boletín de Oferta Internacional – Alcaldía Mayor de Bogotá (Datos Abiertos Bogotá)"
 BOGOTA_LICENCIA = "CC BY-SA 4.0"
 
+# --- Fuente 2: Catálogo Erasmus Mundus (EACEA, Unión Europea), por RSS ---
+# El RSS trae los 30 programas publicados o actualizados más recientemente (no tiene más páginas).
+ERASMUS_RSS = "https://www.eacea.ec.europa.eu/node/253/rss_en"
+ERASMUS_NOMBRE = "Catálogo Erasmus Mundus – Agencia Ejecutiva Europea de Educación y Cultura (EACEA)"
+ERASMUS_LICENCIA = "CC BY 4.0 (adaptado: traducido y resumido)"
+# Categorías que tienen todos los programas: no sirven para saber el área.
+ERASMUS_CATEGORIAS_GENERALES = {"european education and culture executive agency", "education grant",
+                                "student mobility", "educational exchange", "eramus mundus catalogue",
+                                "erasmus mundus catalogue"}
+
 
 # ---------------------------------------------------------------- utilidades
 
-def descargar(url):
-    """Descarga una dirección web y devuelve los bytes."""
+def descargar(url, intentos=3):
+    """Descarga una dirección web y devuelve los bytes.
+
+    Si el servidor pide que esperemos (error 429 o 503), espera y vuelve a intentar."""
     peticion = urllib.request.Request(url, headers={"User-Agent": AGENTE})
-    with urllib.request.urlopen(peticion, timeout=60) as respuesta:
-        return respuesta.read()
+    for intento in range(1, intentos + 1):
+        try:
+            with urllib.request.urlopen(peticion, timeout=60) as respuesta:
+                return respuesta.read()
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or intento == intentos:
+                raise
+            espera = int(float(e.headers.get("Retry-After") or 0)) or 30 * intento
+            print(f"El servidor pidió esperar ({e.code}); reintento en {espera} s…")
+            time.sleep(min(espera, 120))
 
 
 def sin_tildes(texto):
@@ -126,6 +150,37 @@ PAISES = ["Alemania", "Argentina", "Australia", "Austria", "Bélgica", "Brasil",
           "Taiwán", "Turquía", "Uruguay"]
 
 
+# Áreas de estudio y palabras clave (en español e inglés, sin tildes).
+AREAS = {
+    "Ingeniería y tecnología": ["ingenier", "tecnolog", "software", "informatic", "computa", "datos", "data",
+                                "inteligencia artificial", "robot", "engineering", "(eng)", "information science",
+                                "hard science", "electr", "energy", "energia"],
+    "Ciencias naturales": ["biolog", "quimic", "fisica", "matematic", "life science", "physics", "chemistry",
+                           "mathemat", "(bio", "(phy", "(mat", "natural science", "astro"],
+    "Salud": ["salud", "medic", "enfermer", "health", "(med", "nutri", "psicolog", "psycholog"],
+    "Ciencias sociales y humanidades": ["social", "humanidad", "humanities", "derecho", "law", "politic",
+                                        "relaciones internacionales", "historia", "history", "idioma",
+                                        "language", "lingu", "filosof", "philosoph", "periodismo", "cultura"],
+    "Economía y negocios": ["econom", "negocio", "business", "administracion", "management", "finanz",
+                            "financ", "emprend", "comercio"],
+    "Artes": ["arte", "arts", "artist", "musica", "music", "cine", "film", "diseno", "design", "escenic"],
+    "Educación": ["educacion", "education", "docente", "teacher", "pedagog"],
+    "Ambiente": ["ambient", "environment", "clima", "climate", "sostenib", "sustainab", "agricult", "agro",
+                 "water", "agua", "geoscience", "marine", "marin", "forest", "bosque"],
+}
+
+
+def areas(texto):
+    """Devuelve las áreas de estudio cuyas palabras clave aparecen en el texto."""
+    texto = sin_tildes(texto)
+    return [area for area, palabras in AREAS.items() if buscar(texto, palabras)]
+
+
+def id_estable(prefijo, texto):
+    """Identificador que no cambia entre días (se usará para guardar favoritas)."""
+    return prefijo + "-" + hashlib.sha1(sin_tildes(texto).encode("utf-8")).hexdigest()[:10]
+
+
 def buscar(texto, palabras):
     return any(p in texto for p in palabras)
 
@@ -164,11 +219,12 @@ def recolectar_bogota():
         fecha_texto = fila.get(col["fecha"], "")
         paises, niveles, objetivos = clasificar(nombre, descripcion)
         becas.append({
+            "id": id_estable("bog", nombre),
             "nombre": nombre,
             "descripcion": descripcion,
             "pais": paises,
             "nivel": niveles,
-            "area": [],
+            "area": areas(nombre + " " + descripcion),
             "objetivo": objetivos,
             "fechaCierre": convertir_fecha(fecha_texto),
             "fechaCierreTexto": fecha_texto,
@@ -182,29 +238,79 @@ def recolectar_bogota():
     return becas, recurso["url"]
 
 
+# ---------------------------------------------------------------- fuente 2
+
+def recolectar_erasmus():
+    """Lee el RSS del catálogo Erasmus Mundus (una sola visita) y devuelve la lista de becas."""
+    canal = ET.fromstring(descargar(ERASMUS_RSS))
+    return [convertir_erasmus(item) for item in canal.findall("./channel/item")]
+
+
+def convertir_erasmus(item):
+    """Convierte un programa del RSS de Erasmus Mundus en una beca."""
+    nombre = (item.findtext("title") or "").strip()
+    nodo = item.findtext("{http://www.w3.org/2005/Atom}id") or nombre
+    categorias = [(c.text or "").strip() for c in item.findall("category")]
+    duracion = next((c for c in categorias if "months" in c.lower()), "")
+    # Las universidades vienen en MAYÚSCULAS y con espacios (ej. "UNIVERSIDAD NACIONAL DE COLOMBIA").
+    universidades = [c for c in categorias if c.isupper() and " " in c]
+
+    descripcion = "Maestría conjunta Erasmus Mundus en Europa, con becas para estudiantes de todo el mundo."
+    if duracion:
+        descripcion += " Duración: " + duracion.replace("months", "meses") + "."
+    if universidades:
+        descripcion += " Universidades: " + ", ".join(u.title() for u in universidades) + "."
+
+    fecha = item.findtext("pubDate")
+    publicacion = email.utils.parsedate_to_datetime(fecha).date().isoformat() if fecha else ""
+
+    return {
+        "id": id_estable("em", nodo),
+        "nombre": nombre,
+        "descripcion": descripcion,
+        "pais": ["Europa"],
+        "nivel": ["posgrado"],
+        "area": areas(nombre + " " + " ".join(
+            c for c in categorias if c.lower() not in ERASMUS_CATEGORIAS_GENERALES)),
+        "objetivo": ["estudiar_exterior"],
+        "fechaCierre": "",
+        "fechaCierreTexto": "Según el programa (ver su página oficial)",
+        "fechaPublicacion": publicacion,
+        "requisitos": [],
+        "beneficios": "",
+        "enlace": arreglar_enlace(item.findtext("link") or nodo),
+        "fuente": ERASMUS_NOMBRE,
+        "licenciaFuente": ERASMUS_LICENCIA,
+    }
+
+
 # ---------------------------------------------------------------- programa principal
 
 def main():
     hoy = datetime.date.today().isoformat()
-    becas, archivo_fuente = recolectar_bogota()
+    becas_bogota, archivo_bogota = recolectar_bogota()
+    becas_erasmus = recolectar_erasmus()
+    becas = becas_bogota + becas_erasmus
     total_leidas = len(becas)
 
     # Quitar las vencidas (si sabemos su fecha de cierre) y las repetidas.
     becas = [b for b in becas if not b["fechaCierre"] or b["fechaCierre"] >= hoy]
     unicas = {}
     for b in becas:
-        unicas.setdefault(sin_tildes(b["nombre"]), b)
+        unicas.setdefault(b["id"], b)
     becas = list(unicas.values())
 
     # Ordenar: primero las que tienen fecha (la más próxima primero), luego las demás.
     becas.sort(key=lambda b: (b["fechaCierre"] == "", b["fechaCierre"], b["nombre"]))
-    for i, b in enumerate(becas, start=1):
-        b["id"] = f"bog-{i:04d}"
 
     resultado = {
         "version": 1,
         "fechaActualizacion": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        "fuentes": [{"nombre": BOGOTA_NOMBRE, "licencia": BOGOTA_LICENCIA, "archivo": archivo_fuente}],
+        "fuentes": [
+            {"nombre": BOGOTA_NOMBRE, "licencia": BOGOTA_LICENCIA, "archivo": archivo_bogota},
+            {"nombre": ERASMUS_NOMBRE, "licencia": ERASMUS_LICENCIA,
+             "archivo": "https://www.eacea.ec.europa.eu/scholarships/erasmus-mundus-catalogue_en"},
+        ],
         "aviso": "Verifica fechas y requisitos en la página oficial antes de postularte.",
         "becas": becas,
     }
@@ -212,7 +318,7 @@ def main():
     salida = CARPETA_SALIDA / "becas.json"
     salida.write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"Becas encontradas: {total_leidas}")
+    print(f"Leídas: Bogotá {len(becas_bogota)}, Erasmus Mundus {len(becas_erasmus)}")
     print(f"Becas vigentes o sin fecha (sin repetidas): {len(becas)}")
     print(f"Archivo escrito: {salida}")
 

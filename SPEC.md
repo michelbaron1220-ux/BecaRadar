@@ -45,7 +45,7 @@ clasificación por nivel/área se hace con palabras clave y puede equivocarse.
 | # | Fuente | Tipo de acceso | ¿Permite lectura automática? | Decisión |
 |---|--------|----------------|------------------------------|----------|
 | 1 | **Boletín de Oferta Internacional – Bogotá** (Datos Abiertos Bogotá, Alcaldía Mayor) | API de datos abiertos (CKAN) + archivo Excel mensual | Sí: licencia CC BY-SA 4.0 (hay que citar la fuente y compartir igual) | **Fuente inicial (Fase 1)** |
-| 2 | **Catálogo Erasmus Mundus** (EACEA, Unión Europea) | RSS | Probable: el contenido de la UE en europa.eu usa CC BY 4.0; confirmar el aviso legal de EACEA antes de usarla | Fase 3, tras confirmar |
+| 2 | **Catálogo Erasmus Mundus** (EACEA, Unión Europea) | RSS (solo los 30 programas más recientes, sin más páginas) | Sí: la página del catálogo remite al aviso legal de la Comisión Europea, CC BY 4.0 (citar y señalar cambios) | **En uso desde la Fase 3** (1 visita al día) |
 | 3 | **datos.gov.co** (portal nacional de datos abiertos) | API (Socrata) | Sí (CC BY-SA 4.0) | Revisada: los conjuntos de ICETEX son estadísticas de beneficiarios pasados, no convocatorias abiertas. No sirve por ahora |
 | 4 | **Becas OEA** | Solo página web | Dudoso: permite uso educativo no comercial citando a la OEA, pero se reserva negar permiso | No usar sin permiso escrito |
 | 5 | **ICETEX** | Solo página web | **No**: sus términos prohíben reproducir o copiar contenidos sin autorización | No usar automáticamente (sí se puede mostrar su enlace si aparece en otra fuente) |

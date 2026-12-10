@@ -10,6 +10,7 @@ data class Beca(
     val descripcion: String,
     val paises: List<String>,
     val niveles: List<String>,     // claves: bachiller, pregrado, posgrado
+    val areas: List<String> = emptyList(), // ej. "Ingeniería y tecnología"
     val objetivos: List<String>,   // claves: estudiar_exterior, financiar_matricula, investigacion
     val fechaCierre: String,       // AAAA-MM-DD o vacía
     val fechaCierreTexto: String,  // texto original de la fuente
@@ -48,6 +49,7 @@ fun leerBecasJson(texto: String): ListaBecas {
                 descripcion = b.optString("descripcion"),
                 paises = b.optJSONArray("pais").aLista(),
                 niveles = b.optJSONArray("nivel").aLista(),
+                areas = b.optJSONArray("area").aLista(),
                 objetivos = b.optJSONArray("objetivo").aLista(),
                 fechaCierre = b.optString("fechaCierre"),
                 fechaCierreTexto = b.optString("fechaCierreTexto"),
