@@ -6,18 +6,32 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,22 +42,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.michel.becaradar.data.Beca
 import com.michel.becaradar.data.Filtros
 import com.michel.becaradar.data.Fuente
-import com.michel.becaradar.data.areasDisponibles
-import com.michel.becaradar.data.filtrar
-import com.michel.becaradar.data.nivelesDisponibles
-import com.michel.becaradar.data.paisesDisponibles
 import com.michel.becaradar.data.ListaBecas
 import com.michel.becaradar.data.Nivel
 import com.michel.becaradar.data.Objetivo
 import com.michel.becaradar.data.Perfil
+import com.michel.becaradar.data.areasDisponibles
+import com.michel.becaradar.data.filtrar
+import com.michel.becaradar.data.nivelesDisponibles
 import com.michel.becaradar.data.ordenarPorPerfil
+import com.michel.becaradar.data.paisesDisponibles
 import com.michel.becaradar.ui.theme.BecaRadarTheme
 import com.michel.becaradar.viewmodel.EstadoBecas
 
@@ -64,17 +77,12 @@ fun ListaBecasScreen(
             CircularProgressIndicator()
         }
 
-        EstadoBecas.SinDatos -> Column(
-            modifier = modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                "No pudimos descargar las becas. Revisa tu conexión a internet.",
-                textAlign = TextAlign.Center,
-            )
-            Button(onClick = onReintentar) { Text("Reintentar") }
-        }
+        EstadoBecas.SinDatos -> MensajeConMascota(
+            texto = "No pudimos descargar las becas. Revisa tu conexión a internet.",
+            boton = "Reintentar",
+            onBoton = onReintentar,
+            modifier = modifier,
+        )
 
         is EstadoBecas.Listo -> {
             // Búsqueda y filtros (se conservan al ir al detalle y volver).
@@ -89,16 +97,32 @@ fun ListaBecasScreen(
 
             LazyColumn(
                 modifier = modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item { Encabezado(estado.lista, estado.desdeCopia, onEditarPerfil, onReintentar) }
+                item { Encabezado(perfil, onEditarPerfil) }
+                item { Resumen(paraTi = todas.size, guardadas = favoritas.size) }
+                if (estado.desdeCopia) item { AvisoSinConexion(onReintentar) }
                 item {
                     OutlinedTextField(
                         value = texto,
                         onValueChange = { texto = it },
-                        placeholder = { Text("Buscar por nombre") },
+                        placeholder = { Text("Buscar beca por nombre") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (texto.isNotEmpty()) {
+                                IconButton(onClick = { texto = "" }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Borrar búsqueda")
+                                }
+                            }
+                        },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedBorderColor = Color.Transparent,
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -118,13 +142,21 @@ fun ListaBecasScreen(
                     }
                 }
                 item {
-                    Text("${becas.size} de ${todas.size} becas", style = MaterialTheme.typography.bodySmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Becas", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        Text(
+                            "${becas.size} de ${todas.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (becas.isEmpty()) {
                     item {
                         Text(
                             if (filtros.activos) "Ninguna beca coincide con tu búsqueda o filtros."
-                            else "Por ahora no hay becas vigentes. Vuelve a revisar pronto."
+                            else "Por ahora no hay becas vigentes. Vuelve a revisar pronto.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -136,13 +168,82 @@ fun ListaBecasScreen(
                         onClick = { onAbrirBeca(beca.id) },
                     )
                 }
-                item { Creditos(estado.lista.fuentes) }
+                item { PiePagina(estado.lista) }
             }
         }
     }
 }
 
-// Botón que abre un menú para elegir una opción del filtro (o "Todos").
+// Logo, saludo y botón para editar el perfil.
+@Composable
+private fun Encabezado(perfil: Perfil, onEditarPerfil: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LogoBecaRadar()
+            Spacer(Modifier.weight(1f))
+            FilledTonalIconButton(onClick = onEditarPerfil) {
+                Icon(Icons.Filled.Person, contentDescription = "Editar perfil")
+            }
+        }
+        Column {
+            Text(
+                "¡Hola! Estas becas son para ti",
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Text(
+                "${perfil.carrera} · ${perfil.nivel.etiqueta} · ${perfil.objetivo.etiqueta}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+// Dos tarjetas de resumen: cuántas becas hay y cuántas guardaste.
+@Composable
+private fun Resumen(paraTi: Int, guardadas: Int) {
+    val colores = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TarjetaResumen("Becas para ti", paraTi, colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f))
+        TarjetaResumen("Guardadas", guardadas, colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun TarjetaResumen(titulo: String, numero: Int, fondo: Color, texto: Color, modifier: Modifier) {
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = fondo, contentColor = texto),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(titulo, style = MaterialTheme.typography.labelMedium)
+            Text("$numero", style = MaterialTheme.typography.displaySmall)
+        }
+    }
+}
+
+@Composable
+private fun AvisoSinConexion(onReintentar: () -> Unit) {
+    Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Sin conexión: estás viendo la última copia guardada.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onReintentar) { Text("Reintentar") }
+        }
+    }
+}
+
+// Botón en forma de píldora que abre un menú para elegir una opción del filtro (o "Todos").
 @Composable
 private fun <T> MenuFiltro(
     nombre: String,
@@ -156,7 +257,16 @@ private fun <T> MenuFiltro(
         FilterChip(
             selected = elegido != null,
             onClick = { abierto = true },
-            label = { Text(if (elegido == null) "$nombre ▾" else "$nombre: ${etiqueta(elegido)} ▾") },
+            label = { Text(if (elegido == null) nombre else etiqueta(elegido)) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = FilterChipDefaults.filterChipColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            border = null,
         )
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
             DropdownMenuItem(text = { Text("Todos") }, onClick = { onElegir(null); abierto = false })
@@ -170,55 +280,33 @@ private fun <T> MenuFiltro(
     }
 }
 
+// Aviso de verificar, fecha de actualización y créditos de las fuentes.
 @Composable
-private fun Encabezado(
-    lista: ListaBecas,
-    desdeCopia: Boolean,
-    onEditarPerfil: () -> Unit,
-    onReintentar: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Becas para ti",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.weight(1f),
+private fun PiePagina(lista: ListaBecas) {
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(
+                Icons.Filled.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(18.dp),
             )
-            TextButton(onClick = onEditarPerfil) { Text("Editar perfil") }
+            Text(AVISO_VERIFICAR, style = MaterialTheme.typography.labelMedium)
         }
         Text(
             "Actualizado: ${fechaLegible(lista.fechaActualizacion.take(10))}",
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (desdeCopia) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Sin conexión: estás viendo la última copia guardada.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onReintentar) { Text("Reintentar") }
-            }
-        }
         Text(
-            AVISO_VERIFICAR,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
+            "Fuentes: " + lista.fuentes.joinToString { "${it.nombre} (${it.licencia})" },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-@Composable
-private fun Creditos(fuentes: List<Fuente>) {
-    Text(
-        "Fuente: " + fuentes.joinToString { "${it.nombre} (${it.licencia})" },
-        style = MaterialTheme.typography.labelSmall,
-        modifier = Modifier.padding(top = 8.dp),
-    )
-}
-
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFFFF9F4)
 @Composable
 private fun ListaBecasScreenPreview() {
     val beca = Beca(

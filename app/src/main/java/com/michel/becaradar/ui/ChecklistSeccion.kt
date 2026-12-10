@@ -7,9 +7,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -22,8 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
@@ -47,9 +53,22 @@ fun ChecklistSeccion(
         nueva = ""
     }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Mi checklist", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Mi checklist", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (tareas.isNotEmpty()) {
+                    Etiqueta(
+                        "$hechas de ${tareas.size} listos",
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
 
             if (tareas.isEmpty()) {
                 Text(
@@ -59,23 +78,34 @@ fun ChecklistSeccion(
             } else {
                 LinearProgressIndicator(
                     progress = { hechas.toFloat() / tareas.size },
-                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.secondaryContainer,
+                    strokeCap = StrokeCap.Round,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                    modifier = Modifier.fillMaxWidth().height(10.dp),
                 )
-                Text("$hechas de ${tareas.size} listos", style = MaterialTheme.typography.bodySmall)
             }
 
             tareas.forEachIndexed { i, tarea ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = tarea.hecha, onCheckedChange = { onAlternar(i) })
+                    Checkbox(
+                        checked = tarea.hecha,
+                        onCheckedChange = { onAlternar(i) },
+                        colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary),
+                    )
                     Text(
                         tarea.texto,
                         textDecoration = if (tarea.hecha) TextDecoration.LineThrough else null,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(
-                        onClick = { onBorrar(i) },
-                        modifier = Modifier.semantics { contentDescription = "Borrar ${tarea.texto}" },
-                    ) { Text("✕") }
+                    IconButton(onClick = { onBorrar(i) }) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = "Borrar ${tarea.texto}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
@@ -90,9 +120,12 @@ fun ChecklistSeccion(
                         imeAction = ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(onDone = { agregar() }),
+                    shape = MaterialTheme.shapes.extraLarge,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = agregar, enabled = nueva.isNotBlank()) { Text("Agregar") }
+                FilledIconButton(onClick = agregar, enabled = nueva.isNotBlank()) {
+                    Icon(Icons.Filled.Add, contentDescription = "Agregar tarea")
+                }
             }
         }
     }

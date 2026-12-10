@@ -105,6 +105,13 @@ Se divide en pasos pequeños:
 
 ## Diseño
 Limpio, colores claros, tarjetas redondeadas, fácil de leer en celular.
+- Logo: robot naranja con pantalla morada y antena de radar (archivo original del usuario: `BecaRadar_Logo_B.png`).
+  En la app: `logo_completo` (encabezado), `logo_cabeza` (bienvenida y mensajes vacíos) e ícono adaptable con fondo crema.
+- Colores: naranja #FF5A1F (principal), morado #5425A8 (acento), lavanda #A78BFA, durazno #FFE9DB, lila #EFE7FC,
+  crema #FFF9F4 (fondo), tinta #2A1B47 (texto). Modo oscuro incluido. Sin colores automáticos de Android 12+.
+- Letra: Nunito (licencia OFL, en `licencias/`). Íconos: Material Icons (core).
+- Estilo: tarjetas blancas muy redondeadas, etiquetas de color (nivel morado, país naranja), filtros en píldora,
+  resumen "Becas para ti / Guardadas" arriba de la lista.
 
 ## Permisos y librerías (pedir aprobación antes)
 - Permiso de Internet en la app (Fase 1C).

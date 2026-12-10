@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.BecaRadar" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.BecaRadar" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Fondo crema mientras la app abre (evita el destello blanco) -->
+        <item name="android:windowBackground">@color/crema</item>
+    </style>
 </resources>

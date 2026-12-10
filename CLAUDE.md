@@ -54,4 +54,6 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
 - Fase 5 terminada y probada: checklist por beca guardada (DataStore "checklist", clave "beca_<id>" con JSON de tareas;
   si no existe, usa los requisitos de la beca), `ChecklistViewModel`, `ui/ChecklistSeccion.kt` con barra de progreso,
   mostrado en el detalle solo si la beca es favorita. Al quitar una favorita su checklist se conserva.
+- Estética terminada y aprobada en el emulador: tema de marca en `ui/theme/` (Color.kt, Theme.kt, Type.kt con Nunito y Formas), logo e ícono
+  desde el PNG del usuario, Material Icons core 1.7.8, piezas compartidas en `ui/Componentes.kt`. Ver "Diseño" en SPEC.md.
 - Pendiente conocido: países "No indicado" en becas de Bogotá (mejorar palabras clave del recolector).

@@ -9,11 +9,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.Composable
@@ -104,17 +108,20 @@ private fun NavegacionBecas(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (rutaActual == "lista" || rutaActual == "misbecas") {
-                NavigationBar(windowInsets = WindowInsets(0)) {
+                NavigationBar(
+                    windowInsets = WindowInsets(0),
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ) {
                     NavigationBarItem(
                         selected = rutaActual == "lista",
                         onClick = { irAPestana("lista") },
-                        icon = { Text("☰", fontSize = 20.sp) },
+                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
                         label = { Text("Becas") },
                     )
                     NavigationBarItem(
                         selected = rutaActual == "misbecas",
                         onClick = { irAPestana("misbecas") },
-                        icon = { Text("♥", fontSize = 20.sp) },
+                        icon = { Icon(Icons.Filled.Favorite, contentDescription = null) },
                         label = { Text("Mis becas (${favoritas.size})") },
                     )
                 }
