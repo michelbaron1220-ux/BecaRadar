@@ -1,8 +1,9 @@
 """
 Recolector de BecaRadar.
 
-Descarga las fuentes oficiales permitidas, se queda solo con las becas,
-las convierte al formato "Beca" de SPEC.md y escribe salida/becas.json.
+Descarga las fuentes, se queda con las becas y los cursos,
+los convierte al formato "Beca" de SPEC.md y escribe salida/becas.json.
+Visita cada fuente una vez al día, con pausas, y respeta su robots.txt.
 
 Usa solo la librería estándar de Python (no hay que instalar nada).
 Uso:  python recolector.py
@@ -10,6 +11,8 @@ Uso:  python recolector.py
 
 import datetime
 import email.utils
+import gzip
+import html as html_lib
 import hashlib
 import io
 import json
@@ -18,12 +21,18 @@ import time
 import unicodedata
 import urllib.error
 import urllib.request
+import urllib.robotparser
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.parse import urlparse
 
 CARPETA_SALIDA = Path(__file__).parent / "salida"
 AGENTE = "BecaRadar-recolector/0.1"  # nombre con el que nos identificamos ante las fuentes
+# Archivo publicado ayer: sirve de "historial" (las noticias viejas salen del RSS y de las etiquetas).
+URL_PUBLICADO = "https://michelbaron1220-ux.github.io/BecaRadar/becas.json"
+PAUSA = 1.0          # segundos de espera entre visitas a una misma página web
+DIAS_SIN_FECHA = 45  # una noticia sin fecha de cierre se muestra hasta 45 días después de publicada
 
 # --- Fuente 1: Boletín de Oferta Internacional de Bogotá (Datos Abiertos Bogotá) ---
 BOGOTA_ID = "c701bd63-4b5d-4b50-b475-4a10b0efd331"
@@ -42,6 +51,29 @@ ERASMUS_CATEGORIAS_GENERALES = {"european education and culture executive agency
                                 "erasmus mundus catalogue"}
 
 
+# --- Fuente 3: Boletín de Oferta Internacional en la página web de la Alcaldía (sección Educación) ---
+# Trae becas de muchos países y cursos (ej. Santander Open Academy, British Council, CAF).
+BOLETIN_LISTADO = "https://bogota.gov.co/boletin-de-oferta-internacional/?categoria=educacion&page={}"
+BOLETIN_NOMBRE = "Boletín de Oferta Internacional – Alcaldía de Bogotá (bogota.gov.co)"
+
+# --- Fuente 4: noticias de la Alcaldía por etiquetas (pregrado, Jóvenes a la E, cursos gratis) ---
+NOTICIAS_ETIQUETAS = ["becas", "jovenes-la-e", "cursos-gratuitos", "cursos"]
+NOTICIAS_NOMBRE = "Noticias de la Alcaldía de Bogotá (bogota.gov.co)"
+LICENCIA_WEB = "Contenido público de bogota.gov.co (resumido, con enlace a la fuente)"
+
+# Las 20 localidades de Bogotá (para becas que solo son para quienes viven en una localidad).
+LOCALIDADES = ["Usaquén", "Chapinero", "Santa Fe", "San Cristóbal", "Usme", "Tunjuelito", "Bosa",
+               "Kennedy", "Fontibón", "Engativá", "Suba", "Barrios Unidos", "Teusaquillo", "Los Mártires",
+               "Antonio Nariño", "Puente Aranda", "La Candelaria", "Rafael Uribe Uribe", "Ciudad Bolívar",
+               "Sumapaz"]
+# Palabras que indican que algo es un curso (y no una beca).
+CURSO_PALABRAS = ["curso", "mooc", "diplomado", "taller", "formacion", "capacitacion", "bootcamp",
+                  "certificacion", "clases de"]
+# Palabras de noticias que NO son convocatorias abiertas (resultados, entregas, ceremonias).
+NO_CONVOCATORIA = ["otorgo", "entrego", "entregaron", "entregara", "ganador", "resultado", "exaltad",
+                   "impacto", "gala", "celebr", "recibieron", "graduad"]
+
+
 # ---------------------------------------------------------------- utilidades
 
 def descargar(url, intentos=3):
@@ -52,13 +84,21 @@ def descargar(url, intentos=3):
     for intento in range(1, intentos + 1):
         try:
             with urllib.request.urlopen(peticion, timeout=60) as respuesta:
-                return respuesta.read()
+                datos = respuesta.read()
+                # Algunos servidores mandan la página comprimida aunque no se la pidamos así.
+                return gzip.decompress(datos) if datos[:2] == b"\x1f\x8b" else datos
         except urllib.error.HTTPError as e:
             if e.code not in (429, 503) or intento == intentos:
                 raise
             espera = int(float(e.headers.get("Retry-After") or 0)) or 30 * intento
             print(f"El servidor pidió esperar ({e.code}); reintento en {espera} s…")
             time.sleep(min(espera, 120))
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            # El servidor tardó mucho o se cortó la conexión: esperar un poco y reintentar.
+            if intento == intentos:
+                raise
+            print(f"Falla de conexión ({e}); reintento en {10 * intento} s…")
+            time.sleep(10 * intento)
 
 
 def sin_tildes(texto):
@@ -134,10 +174,13 @@ def arreglar_enlace(enlace):
 # Palabras clave para adivinar nivel, objetivo y país (puede equivocarse).
 NIVELES = {
     "bachiller": ["bachiller", "secundaria", "colegio", "escolar"],
-    "pregrado": ["pregrado", "licenciatura", "grado universitario", "carrera universitaria", "undergraduate"],
+    "pregrado": ["pregrado", "licenciatura", "grado universitario", "carrera universitaria", "undergraduate",
+                 "jovenes a la e", "tecnico profesional", "tecnologo"],
     "posgrado": ["posgrado", "postgrado", "maestria", "master", "doctorado", "phd",
                  "especializacion", "postdoc", "posdoc"],
 }
+# Palabras generales de pregrado: solo cuentan si no se encontró otro nivel.
+PREGRADO_GENERAL = ["educacion superior", "universitari", "estudiar una carrera"]
 OBJETIVOS = {
     "investigacion": ["investigacion", "investigador", "doctorado", "research"],
     "financiar_matricula": ["matricula", "exencion", "credito educativo"],
@@ -189,7 +232,13 @@ def clasificar(nombre, descripcion):
     """Devuelve (paises, niveles, objetivos) adivinados con palabras clave."""
     texto = sin_tildes(nombre + " " + descripcion)
     paises = [p for p in PAISES if sin_tildes(p) in texto]
-    niveles = [n for n, palabras in NIVELES.items() if buscar(texto, palabras)]
+    # "Tener título de pregrado" es un requisito de posgrado: no cuenta como beca de pregrado.
+    texto_niveles = re.sub(r"(titulo|graduad\w*|egresad\w*|diploma|estudios|terminad\w*|culminad\w*|"
+                           r"finalizad\w*|completad\w*|cursad\w*)[^.]{0,30}(pregrado|bachiller)",
+                           "", texto)
+    niveles = [n for n, palabras in NIVELES.items() if buscar(texto_niveles, palabras)]
+    if not niveles and buscar(texto_niveles, PREGRADO_GENERAL):
+        niveles = ["pregrado"]
     objetivos = [o for o, palabras in OBJETIVOS.items() if buscar(texto, palabras)]
     if any(p != "Colombia" for p in paises) or buscar(texto, ["exterior", "extranjero", "internacional"]):
         objetivos.insert(0, "estudiar_exterior")
@@ -284,20 +333,348 @@ def convertir_erasmus(item):
     }
 
 
+# ---------------------------------------------------------------- utilidades para páginas web
+
+_robots = {}
+
+
+def permitido(url):
+    """True si el robots.txt del sitio deja que un programa lea esa dirección."""
+    sitio = "{0.scheme}://{0.netloc}".format(urlparse(url))
+    if sitio not in _robots:
+        lector = urllib.robotparser.RobotFileParser()
+        try:
+            lector.parse(descargar(sitio + "/robots.txt").decode("utf-8", "replace").splitlines())
+        except Exception:
+            lector.parse([])  # sin robots.txt: no hay restricciones
+        _robots[sitio] = lector
+    return _robots[sitio].can_fetch(AGENTE, url)
+
+
+def pagina_web(url):
+    """Descarga una página web (con pausa y respetando robots.txt). Devuelve '' si no se permite."""
+    if not permitido(url):
+        print("robots.txt no permite leer:", url)
+        return ""
+    time.sleep(PAUSA)
+    return descargar(url).decode("utf-8", "replace")
+
+
+def texto_plano(fragmento):
+    """Quita las etiquetas HTML y deja solo el texto."""
+    texto = re.sub(r"<[^>]+>", " ", fragmento or "")
+    return re.sub(r"\s+", " ", html_lib.unescape(texto)).strip()
+
+
+def limpiar_enlace(enlace):
+    """Quita los parámetros de seguimiento (utm_...) de un enlace."""
+    enlace = html_lib.unescape(enlace or "").strip()
+    enlace = re.sub(r"[?&]utm_[^&#]*", "", enlace)
+    if "?" not in enlace and "&" in enlace:
+        enlace = enlace.replace("&", "?", 1)
+    return arreglar_enlace(enlace)
+
+
+def fechas_en_texto(texto, publicacion):
+    """Fechas tipo '15 de diciembre (de 2026)' en un texto. Sin año, usa el de la publicación."""
+    base = datetime.date.fromisoformat(publicacion)
+    fechas = []
+    patron = r"(\d{1,2})(?:\s+de)?\s+(" + "|".join(MESES) + r")(?:\s+del?\s+(\d{4}))?"
+    for dia, mes, anio in re.findall(patron, sin_tildes(texto)):
+        try:
+            fecha = datetime.date(int(anio or base.year), MESES.index(mes) + 1, int(dia))
+        except ValueError:
+            continue
+        if not anio and fecha < base - datetime.timedelta(days=60):
+            fecha = fecha.replace(year=fecha.year + 1)  # ej. noticia de diciembre que habla de enero
+        fechas.append(fecha)
+    return fechas
+
+
+def requisitos_perfil(texto):
+    """Busca en el texto condiciones del perfil: localidad, puntaje Saber 11, edad y estrato."""
+    t = sin_tildes(texto)
+    localidades = [l for l in LOCALIDADES if re.search(r"\b" + sin_tildes(l) + r"\b", t)]
+    if len(localidades) > 4:  # si nombra muchas, es para toda la ciudad
+        localidades = []
+
+    puntaje = 0
+    for m in re.finditer(r"(?:puntaje|puntos|saber 11)[^.]{0,60}?(?:minimo|igual o superior a|superior a|mayor a)"
+                         r"[^.\d]{0,25}(\d{3})|minimo de (\d{3}) puntos", t):
+        valor = int(m.group(1) or m.group(2))
+        if 100 <= valor <= 500:
+            puntaje = valor
+            break
+
+    edad = 0
+    m = re.search(r"(?:hasta|menores de|entre (?:los )?\d{1,2} y)\s+(?:los\s+)?(\d{2})\s+anos", t)
+    if m and 14 <= int(m.group(1)) <= 60:
+        edad = int(m.group(1))
+
+    estratos = []
+    m = re.search(r"estratos?\s+(\d(?:\s*(?:,|y|a|al|-)\s*\d)*)", t)
+    if m:
+        numeros = [int(n) for n in re.findall(r"\d", m.group(1))]
+        if re.search(r"\d\s*(?:a|al|-)\s*\d", m.group(1)) and len(numeros) == 2:
+            numeros = list(range(numeros[0], numeros[1] + 1))
+        estratos = sorted({n for n in numeros if 1 <= n <= 6})
+
+    return {"localidades": localidades, "puntajeMinimo": puntaje, "edadMaxima": edad, "estratos": estratos}
+
+
+def tipo_de(*textos):
+    """'beca', 'curso' o None según las palabras del texto (se revisan en orden)."""
+    for texto in textos:
+        t = sin_tildes(texto)
+        if "beca" in t or "credito" in t:
+            return "beca"
+        if buscar(t, CURSO_PALABRAS):
+            return "curso"
+    return None
+
+
+def oraciones(texto, maximo=8):
+    """Parte un texto en oraciones cortas (para la lista de requisitos)."""
+    partes = re.split(r"(?<=[.;])\s+", texto or "")
+    return [p.strip(" .;") for p in partes if len(p.strip(" .;")) > 3][:maximo]
+
+
+# ---------------------------------------------------------------- fuente 3
+
+def recolectar_boletin_web(conocidas):
+    """Lee el listado de la sección Educación del boletín y cada convocatoria vigente."""
+    hoy = datetime.date.today().isoformat()
+    becas, vistas, paginas_sin_nuevas = [], set(), 0
+    for pagina in range(40):
+        tarjetas = pagina_web(BOLETIN_LISTADO.format(pagina)).split('class="listing-section"')[1:]
+        nuevas = []
+        for tarjeta in tarjetas:
+            m = re.search(r'href="(https://bogota\.gov\.co/boletin-oferta-internacional/[^"]+)"', tarjeta)
+            if not m or m.group(1) in vistas:
+                continue
+            vistas.add(m.group(1))
+            fechas = re.findall(r"\b(20\d\d-\d\d-\d\d)\b", tarjeta)
+            nuevas.append((m.group(1), fechas[-1] if fechas else ""))
+        # Las páginas 0 y 1 son iguales; si dos páginas seguidas no traen nada nuevo, se acabaron.
+        paginas_sin_nuevas = 0 if nuevas else paginas_sin_nuevas + 1
+        if paginas_sin_nuevas == 2:
+            break
+        for url, cierre in nuevas:
+            if cierre and cierre < hoy:
+                continue  # ya cerró
+            beca = conocidas.get(url)
+            if beca is None:
+                try:
+                    beca = leer_boletin(url, cierre)
+                except Exception as e:
+                    print("No se pudo leer", url, e)
+                    continue
+            if beca:
+                becas.append(beca)
+    return becas
+
+
+def leer_boletin(url, cierre):
+    """Convierte una página del boletín en una beca o curso (o None si no es ninguno de los dos)."""
+    pagina = pagina_web(url)
+    titulo = texto_plano((re.findall(r"<h1[^>]*>(.*?)</h1>", pagina, re.S) or [""])[0])
+    inicio = pagina.find('class="descripcion-boletininternal"')
+    fin = pagina.find("<!-- Fuente Disclaimer", inicio)
+    cuerpo = pagina[inicio:fin if fin > 0 else None] if inicio > 0 else ""
+
+    campos, intro = {}, []
+    for parrafo in re.findall(r"<p>(.*?)</p>", cuerpo, re.S):
+        texto = texto_plano(parrafo)
+        m = re.match(r"([^:]{3,40}):\s*(.*)", texto)
+        if m and sin_tildes(m.group(1)) in ("nombre de la oferta", "institucion responsable", "fecha de cierre",
+                                            "categoria", "publico", "detalles", "beneficios", "requisitos",
+                                            "url oficial de la oferta"):
+            campos[sin_tildes(m.group(1))] = (m.group(2), parrafo)
+        elif not campos:
+            intro.append(texto)
+
+    def campo(nombre):
+        return campos.get(nombre, ("", ""))[0]
+
+    tipo = tipo_de(campo("categoria"), titulo + " " + campo("nombre de la oferta"))
+    if not titulo or not tipo:
+        return None
+    enlaces = re.findall(r'href="([^"]+)"', campos.get("url oficial de la oferta", ("", ""))[1])
+    if not cierre:
+        m = re.search(r'Fecha de fin:</strong><time datetime="(\d{4}-\d\d-\d\d)', pagina)
+        cierre = m.group(1) if m else ""
+    publicado = re.search(r'"datePublished"\s*:\s*"(\d{4}-\d\d-\d\d)', pagina)
+
+    resumen = " ".join(intro + [campo("publico"), campo("detalles")]).strip()
+    institucion = campo("institucion responsable")
+    if institucion:
+        resumen = f"Ofrece: {institucion.rstrip('.')}. " + resumen
+    paises, niveles, objetivos = clasificar(titulo + " " + campo("nombre de la oferta"),
+                                            resumen + " " + campo("requisitos"))
+    if tipo == "curso":
+        objetivos = []
+        if buscar(sin_tildes(resumen), ["virtual", "en linea", "online", "a distancia"]):
+            paises = paises + ["Virtual"]
+
+    return {
+        "id": id_estable("bow", url),
+        "tipo": tipo,
+        "nombre": titulo,
+        "descripcion": resumen[:1200],
+        "pais": paises,
+        "nivel": niveles,
+        "area": areas(titulo + " " + resumen),
+        "objetivo": objetivos,
+        "fechaCierre": cierre,
+        "fechaCierreTexto": campo("fecha de cierre") or "Ver página oficial",
+        "fechaPublicacion": publicado.group(1) if publicado else "",
+        "requisitos": oraciones(campo("requisitos")),
+        "beneficios": campo("beneficios"),
+        "enlace": limpiar_enlace(enlaces[0]) if enlaces else url,
+        "articulo": url,
+        **requisitos_perfil(titulo + " " + resumen + " " + campo("requisitos")),
+        "fuente": BOLETIN_NOMBRE,
+        "licenciaFuente": LICENCIA_WEB,
+    }
+
+
+# ---------------------------------------------------------------- fuente 4
+
+def recolectar_noticias(conocidas):
+    """Lee las noticias recientes de las etiquetas de becas y cursos de bogota.gov.co."""
+    hoy = datetime.date.today()
+    mes_limite = (hoy - datetime.timedelta(days=75)).strftime("%Y-%m")
+    rutas = set()
+    for etiqueta in NOTICIAS_ETIQUETAS:
+        for pagina in range(2):
+            listado = pagina_web(f"https://bogota.gov.co/tag/{etiqueta}?page={pagina}")
+            rutas |= set(re.findall(r"(/mi-ciudad/[a-z0-9-]+/(\d{4}-\d\d)/[a-z0-9-]+)", listado))
+    becas = []
+    for ruta, mes in sorted(rutas):
+        if mes < mes_limite:
+            continue
+        url = "https://bogota.gov.co" + ruta
+        if url in conocidas:
+            becas.append(conocidas[url])
+            continue
+        try:
+            beca = leer_noticia(url, mes)
+        except Exception as e:
+            print("No se pudo leer", url, e)
+            continue
+        if beca:
+            becas.append(beca)
+    return becas
+
+
+def leer_noticia(url, mes):
+    """Convierte una noticia en beca o curso, solo si anuncia una convocatoria abierta."""
+    pagina = pagina_web(url)
+    titulo = texto_plano((re.findall(r"<h1[^>]*>(.*?)</h1>", pagina, re.S) or [""])[0])
+    m = re.search(r'<meta name="description" content="([^"]*)"', pagina)
+    resumen = html_lib.unescape(m.group(1)) if m else ""
+    inicio = pagina.find("field--name-body")
+    fin = pagina.find("COMPARTE", inicio)
+    cuerpo = pagina[inicio:fin if fin > 0 else None] if inicio > 0 else ""
+    # Quitar los recuadros "Te puede interesar" (enlazan a otras noticias).
+    cuerpo = re.sub(r"<p>(?:(?!</p>).)*Te puede interesar.*?</p>", "", cuerpo, flags=re.S)
+    texto = texto_plano(cuerpo)
+
+    if not titulo or buscar(sin_tildes(titulo + " " + resumen), NO_CONVOCATORIA):
+        return None
+    if not buscar(sin_tildes(texto), ["inscripci", "postul", "convocatoria", "aplicar"]):
+        return None
+    tipo = tipo_de(titulo, resumen)
+    if not tipo:
+        return None
+
+    m = re.search(r'"datePublished"\s*:\s*"(\d{4}-\d\d-\d\d)', pagina)
+    publicacion = m.group(1) if m else mes + "-01"
+    # Fecha de cierre: la más tardía que aparezca en frases sobre inscripciones o plazos.
+    fechas = []
+    for frase in re.split(r"(?<=[.!?])\s+", texto):
+        if buscar(sin_tildes(frase), ["hasta", "cierre", "inscripci", "postula", "plazo", "cierra"]):
+            fechas += fechas_en_texto(frase, publicacion)
+    fechas = [f for f in fechas if f.isoformat() >= publicacion]
+    cierre = max(fechas).isoformat() if fechas else ""
+
+    # Enlace oficial: el primero de una entidad pública, educativa u organización (no bogota.gov.co).
+    # Si no hay, se usa la noticia misma.
+    externos = [e for e in re.findall(r'href="(https?://[^"]+)"', cuerpo)
+                if "bogota.gov.co" not in e
+                and re.search(r"\.gov\.co|\.edu\.co|\.gov\b|\.edu\b|\.org\b|\.int\b", urlparse(e).netloc)]
+
+    paises, niveles, objetivos = clasificar(titulo, resumen + " " + texto)
+    if "Colombia" not in paises and not (set(paises) - {"Colombia"}):
+        paises = ["Colombia"]  # noticias de la Alcaldía: oportunidades en Bogotá
+    if tipo == "curso":
+        objetivos = []
+        if buscar(sin_tildes(texto), ["virtual", "en linea", "online"]):
+            paises = paises + ["Virtual"]
+
+    return {
+        "id": id_estable("bon", url),
+        "tipo": tipo,
+        "nombre": titulo,
+        "descripcion": (resumen + " " + texto[:900]).strip(),
+        "pais": paises,
+        "nivel": niveles,
+        "area": areas(titulo + " " + resumen),
+        "objetivo": objetivos,
+        "fechaCierre": cierre,
+        "fechaCierreTexto": "" if cierre else "Sin fecha clara (ver la página oficial)",
+        "fechaPublicacion": publicacion,
+        "requisitos": [],
+        "beneficios": "",
+        "enlace": limpiar_enlace(externos[0]) if externos else url,
+        "articulo": url,
+        **requisitos_perfil(titulo + " " + resumen + " " + texto),
+        "fuente": NOTICIAS_NOMBRE,
+        "licenciaFuente": LICENCIA_WEB,
+    }
+
+
+def leer_publicado():
+    """Lee el becas.json publicado ayer (historial). Devuelve {} si no se puede."""
+    try:
+        anteriores = json.loads(descargar(URL_PUBLICADO))["becas"]
+    except Exception as e:
+        print("No se pudo leer el archivo publicado:", e)
+        return {}
+    return {b["articulo"]: b for b in anteriores if b.get("articulo")}
+
+
 # ---------------------------------------------------------------- programa principal
 
 def main():
     hoy = datetime.date.today().isoformat()
+    limite_sin_fecha = (datetime.date.today() - datetime.timedelta(days=DIAS_SIN_FECHA)).isoformat()
+    conocidas = leer_publicado()
     becas_bogota, archivo_bogota = recolectar_bogota()
     becas_erasmus = recolectar_erasmus()
-    becas = becas_bogota + becas_erasmus
-    total_leidas = len(becas)
+    becas_boletin = recolectar_boletin_web(conocidas)
+    becas_noticias = recolectar_noticias(conocidas)
+    # Historial: noticias de días anteriores que ya no salen en las etiquetas pero siguen vigentes.
+    vistas = {b["articulo"] for b in becas_boletin + becas_noticias}
+    historial = [b for url, b in conocidas.items() if url not in vistas and b["fuente"] == NOTICIAS_NOMBRE]
+    becas = becas_bogota + becas_erasmus + becas_boletin + becas_noticias + historial
 
-    # Quitar las vencidas (si sabemos su fecha de cierre) y las repetidas.
-    becas = [b for b in becas if not b["fechaCierre"] or b["fechaCierre"] >= hoy]
-    unicas = {}
+    # Quitar las vencidas: las que ya cerraron, y las noticias sin fecha publicadas hace mucho.
+    def vigente(b):
+        if b["fechaCierre"]:
+            return b["fechaCierre"] >= hoy
+        return b.get("fuente") != NOTICIAS_NOMBRE or b.get("fechaPublicacion", "") >= limite_sin_fecha
+
+    becas = [b for b in becas if vigente(b)]
+    # Quitar repetidas (mismo id o mismo enlace oficial).
+    unicas, enlaces = {}, set()
     for b in becas:
-        unicas.setdefault(b["id"], b)
+        b.setdefault("tipo", "beca")
+        enlace = b["enlace"].rstrip("/").lower()
+        if b["id"] in unicas or (enlace and enlace in enlaces):
+            continue
+        unicas[b["id"]] = b
+        enlaces.add(enlace)
     becas = list(unicas.values())
 
     # Ordenar: primero las que tienen fecha (la más próxima primero), luego las demás.
@@ -310,6 +687,9 @@ def main():
             {"nombre": BOGOTA_NOMBRE, "licencia": BOGOTA_LICENCIA, "archivo": archivo_bogota},
             {"nombre": ERASMUS_NOMBRE, "licencia": ERASMUS_LICENCIA,
              "archivo": "https://www.eacea.ec.europa.eu/scholarships/erasmus-mundus-catalogue_en"},
+            {"nombre": BOLETIN_NOMBRE, "licencia": LICENCIA_WEB,
+             "archivo": "https://bogota.gov.co/boletin-de-oferta-internacional/"},
+            {"nombre": NOTICIAS_NOMBRE, "licencia": LICENCIA_WEB, "archivo": "https://bogota.gov.co/tag/becas"},
         ],
         "aviso": "Verifica fechas y requisitos en la página oficial antes de postularte.",
         "becas": becas,
@@ -318,8 +698,10 @@ def main():
     salida = CARPETA_SALIDA / "becas.json"
     salida.write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"Leídas: Bogotá {len(becas_bogota)}, Erasmus Mundus {len(becas_erasmus)}")
-    print(f"Becas vigentes o sin fecha (sin repetidas): {len(becas)}")
+    print(f"Leídas: Bogotá datos abiertos {len(becas_bogota)}, Erasmus Mundus {len(becas_erasmus)}, "
+          f"boletín web {len(becas_boletin)}, noticias {len(becas_noticias)}, historial {len(historial)}")
+    cursos = sum(b["tipo"] == "curso" for b in becas)
+    print(f"Vigentes (sin repetidas): {len(becas)} ({len(becas) - cursos} becas, {cursos} cursos)")
     print(f"Archivo escrito: {salida}")
 
 
