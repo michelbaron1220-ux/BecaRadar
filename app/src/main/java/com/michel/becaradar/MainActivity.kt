@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -26,11 +28,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.michel.becaradar.data.Perfil
+import com.michel.becaradar.data.Seccion
 import com.michel.becaradar.ui.ChecklistSeccion
 import com.michel.becaradar.ui.DetalleBecaScreen
 import com.michel.becaradar.ui.ListaBecasScreen
@@ -77,7 +81,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// Pantallas de becas: pestañas "lista" y "misbecas" (barra de abajo) y "detalle/{id}".
+// Ícono de cada pestaña de la barra de abajo.
+private fun iconoDe(seccion: Seccion): ImageVector = when (seccion) {
+    Seccion.BECAS -> Icons.Filled.Home
+    Seccion.PREGRADO -> Icons.Filled.Star
+    Seccion.CURSOS -> Icons.Filled.Edit
+}
+
+// Pantallas: pestañas Becas, Pregrado, Cursos y Mis becas (barra de abajo) y "detalle/{id}".
 // El botón atrás del celular vuelve a la pantalla anterior.
 @Composable
 private fun NavegacionBecas(
@@ -93,6 +104,7 @@ private fun NavegacionBecas(
     val navegador = rememberNavController()
     val rutaActual = navegador.currentBackStackEntryAsState().value?.destination?.route
     val abrirBeca = { id: String -> navegador.navigate("detalle/$id") }
+    val rutasPestanas = Seccion.entries.map { it.ruta } + "misbecas"
 
     // Cambia de pestaña sin apilar pantallas y recordando dónde quedó cada una.
     fun irAPestana(ruta: String) {
@@ -107,17 +119,19 @@ private fun NavegacionBecas(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            if (rutaActual == "lista" || rutaActual == "misbecas") {
+            if (rutaActual in rutasPestanas) {
                 NavigationBar(
                     windowInsets = WindowInsets(0),
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ) {
-                    NavigationBarItem(
-                        selected = rutaActual == "lista",
-                        onClick = { irAPestana("lista") },
-                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                        label = { Text("Becas") },
-                    )
+                    Seccion.entries.forEach { seccion ->
+                        NavigationBarItem(
+                            selected = rutaActual == seccion.ruta,
+                            onClick = { irAPestana(seccion.ruta) },
+                            icon = { Icon(iconoDe(seccion), contentDescription = null) },
+                            label = { Text(seccion.titulo) },
+                        )
+                    }
                     NavigationBarItem(
                         selected = rutaActual == "misbecas",
                         onClick = { irAPestana("misbecas") },
@@ -129,16 +143,20 @@ private fun NavegacionBecas(
         },
     ) { relleno ->
         NavHost(navController = navegador, startDestination = "lista", modifier = Modifier.padding(relleno)) {
-            composable("lista") {
-                ListaBecasScreen(
-                    estado = estadoBecas,
-                    perfil = perfil,
-                    onEditarPerfil = onEditarPerfil,
-                    onReintentar = becasViewModel::cargar,
-                    onAbrirBeca = abrirBeca,
-                    favoritas = favoritas,
-                    onAlternarFavorita = favoritasViewModel::alternar,
-                )
+            // Una pestaña por sección: Becas ("lista"), Pregrado y Cursos.
+            Seccion.entries.forEach { seccion ->
+                composable(seccion.ruta) {
+                    ListaBecasScreen(
+                        estado = estadoBecas,
+                        perfil = perfil,
+                        onEditarPerfil = onEditarPerfil,
+                        onReintentar = becasViewModel::cargar,
+                        onAbrirBeca = abrirBeca,
+                        favoritas = favoritas,
+                        onAlternarFavorita = favoritasViewModel::alternar,
+                        seccion = seccion,
+                    )
+                }
             }
             composable("misbecas") {
                 MisBecasScreen(

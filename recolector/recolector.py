@@ -33,6 +33,9 @@ AGENTE = "BecaRadar-recolector/0.1"  # nombre con el que nos identificamos ante 
 URL_PUBLICADO = "https://michelbaron1220-ux.github.io/BecaRadar/becas.json"
 PAUSA = 1.0          # segundos de espera entre visitas a una misma página web
 DIAS_SIN_FECHA = 45  # una noticia sin fecha de cierre se muestra hasta 45 días después de publicada
+# Súbelo en 1 cada vez que cambien las reglas de clasificación: así se vuelven a leer todas las páginas
+# (si no, se reutilizaría lo que se clasificó ayer con las reglas viejas).
+VERSION_CLASIFICACION = 2
 
 # --- Fuente 1: Boletín de Oferta Internacional de Bogotá (Datos Abiertos Bogotá) ---
 BOGOTA_ID = "c701bd63-4b5d-4b50-b475-4a10b0efd331"
@@ -637,11 +640,14 @@ def leer_noticia(url, mes):
 def leer_publicado():
     """Lee el becas.json publicado ayer (historial). Devuelve {} si no se puede."""
     try:
-        anteriores = json.loads(descargar(URL_PUBLICADO))["becas"]
+        publicado = json.loads(descargar(URL_PUBLICADO))
     except Exception as e:
         print("No se pudo leer el archivo publicado:", e)
         return {}
-    return {b["articulo"]: b for b in anteriores if b.get("articulo")}
+    if publicado.get("versionClasificacion") != VERSION_CLASIFICACION:
+        print("Reglas de clasificación nuevas: se vuelven a leer todas las páginas.")
+        return {}
+    return {b["articulo"]: b for b in publicado["becas"] if b.get("articulo")}
 
 
 # ---------------------------------------------------------------- programa principal
@@ -682,6 +688,7 @@ def main():
 
     resultado = {
         "version": 1,
+        "versionClasificacion": VERSION_CLASIFICACION,
         "fechaActualizacion": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "fuentes": [
             {"nombre": BOGOTA_NOMBRE, "licencia": BOGOTA_LICENCIA, "archivo": archivo_bogota},

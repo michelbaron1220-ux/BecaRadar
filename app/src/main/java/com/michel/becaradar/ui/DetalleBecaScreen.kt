@@ -72,6 +72,7 @@ fun DetalleBecaScreen(
             Text(beca.nombre, style = MaterialTheme.typography.headlineSmall)
             EtiquetasBeca(beca)
             FilaFecha(beca)
+            CondicionesPerfil(beca)
 
             // Aviso destacado
             Card(
@@ -103,7 +104,7 @@ fun DetalleBecaScreen(
                 checklist()
             } else {
                 Text(
-                    "Guarda esta beca con el corazón para armar tu checklist de postulación.",
+                    "Guarda ${if (beca.esCurso) "este curso" else "esta beca"} con el corazón para armar tu checklist.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -116,6 +117,26 @@ fun DetalleBecaScreen(
             )
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+// Condiciones de perfil que pide la convocatoria (localidad, puntaje, edad, estrato), si las dice.
+@Composable
+private fun CondicionesPerfil(beca: Beca) {
+    val condiciones = buildList {
+        if (beca.localidades.isNotEmpty()) add("Solo para quienes viven en: " + beca.localidades.joinToString())
+        if (beca.puntajeMinimo > 0) add("Puntaje Saber 11 mínimo: ${beca.puntajeMinimo}")
+        if (beca.edadMaxima > 0) add("Edad máxima: ${beca.edadMaxima} años")
+        if (beca.estratos.isNotEmpty()) add("Estratos: " + beca.estratos.joinToString())
+    }
+    if (condiciones.isEmpty()) return
+    Seccion("Condiciones") {
+        condiciones.forEach { Text("• $it") }
+        Text(
+            "Detectadas automáticamente en el texto: confírmalas en la página oficial.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

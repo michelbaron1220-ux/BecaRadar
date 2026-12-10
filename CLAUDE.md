@@ -10,7 +10,7 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
 - Arquitectura sencilla: `ui/` (pantallas), `data/` (modelos y repositorio), `viewmodel/`
 - Datos: la app descarga `becas.json` publicado en GitHub Pages y guarda una copia local. La app **nunca** visita páginas web de las fuentes.
 - Recolector: script Python (solo librería estándar) en `recolector/`, ejecutado a diario por GitHub Actions.
-- Solo fuentes cuyos términos permitan lectura automática (ver tabla en `SPEC.md`).
+- Fuentes: datos abiertos y, por decisión del usuario, páginas web públicas respetando robots.txt (ver tabla en `SPEC.md`).
 - Perfil y favoritas: guardados solo en el celular (DataStore, previa aprobación).
 - Navegación: Navigation Compose (previa aprobación, Fase 2)
 - Cada beca muestra su enlace oficial y el aviso "Verifica fechas y requisitos en la página oficial antes de postularte."
@@ -21,6 +21,8 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
 3. Búsqueda y filtros (+ segunda fuente: Erasmus Mundus, si se confirman sus términos)
 4. Favoritas ("Mis becas")
 5. Checklist de postulación con barra de progreso
+6. Pregrado y cursos (fuentes web de bogota.gov.co, pestañas nuevas, localidad y puntaje en el perfil)
+7. PWA en GitHub Pages
 
 ## Reglas de trabajo
 1. Haz SOLO la tarea que te pido. No agregues funciones que no estén en SPEC.md.
@@ -33,7 +35,7 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
 
 ## Estado actual
 (Actualiza esta sección al terminar cada fase)
-- Fase actual: MVP completo (fases 1–5 terminadas y probadas). Lo siguiente requiere acordarlo y actualizar SPEC.md.
+- Fase actual: Fases 6 (pregrado y cursos) y 7 (PWA) hechas; falta que el usuario las pruebe (tiene iPhone: usa la PWA).
 - Hecho: proyecto creado; SPEC.md v2 aprobado; Fase 1A terminada: el recolector corre a diario en GitHub Actions
   y publica https://michelbaron1220-ux.github.io/BecaRadar/becas.json (repo público michelbaron1220-ux/BecaRadar, rama main).
 - Fase 1B terminada y probada en el emulador: formulario de perfil guardado con DataStore + PerfilViewModel;
@@ -56,4 +58,8 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
   mostrado en el detalle solo si la beca es favorita. Al quitar una favorita su checklist se conserva.
 - Estética terminada y aprobada en el emulador: tema de marca en `ui/theme/` (Color.kt, Theme.kt, Type.kt con Nunito y Formas), logo e ícono
   desde el PNG del usuario, Material Icons core 1.7.8, piezas compartidas en `ui/Componentes.kt`. Ver "Diseño" en SPEC.md.
+- Fase 6: recolector con 4 fuentes (+ boletín web y noticias de bogota.gov.co; historial = becas.json publicado ayer),
+  campo "tipo" y condiciones (localidades, puntajeMinimo, edadMaxima, estratos); `Seccion` en data/Filtros.kt.
+- Fase 7: PWA en `web/` (index.html, estilos.css, app.js, sw.js, manifest), copiada a GitHub Pages por el workflow.
+  Al cambiar reglas del recolector, subir VERSION_CLASIFICACION (si no, reutiliza lo clasificado ayer).
 - Pendiente conocido: países "No indicado" en becas de Bogotá (mejorar palabras clave del recolector).

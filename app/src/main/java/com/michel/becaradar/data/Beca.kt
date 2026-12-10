@@ -6,6 +6,7 @@ import org.json.JSONObject
 // Una beca tal como viene en becas.json (ver "Modelo de datos" en SPEC.md).
 data class Beca(
     val id: String,
+    val tipo: String = "beca",     // "beca" o "curso"
     val nombre: String,
     val descripcion: String,
     val paises: List<String>,
@@ -18,7 +19,15 @@ data class Beca(
     val beneficios: String = "",
     val enlace: String,
     val fuente: String,
-)
+    // Condiciones del perfil que dice la convocatoria (vacío o 0 = no dice nada).
+    val localidades: List<String> = emptyList(), // ej. "Bosa": solo para quienes viven ahí
+    val puntajeMinimo: Int = 0,                  // puntaje mínimo en Saber 11
+    val edadMaxima: Int = 0,
+    val estratos: List<Int> = emptyList(),
+) {
+    val esCurso: Boolean get() = tipo == "curso"
+    val esPregrado: Boolean get() = !esCurso && ("pregrado" in niveles || "bachiller" in niveles)
+}
 
 // Una fuente de datos y su licencia (para mostrar los créditos).
 data class Fuente(val nombre: String, val licencia: String)
@@ -45,6 +54,7 @@ fun leerBecasJson(texto: String): ListaBecas {
             val b = becas.getJSONObject(i)
             Beca(
                 id = b.getString("id"),
+                tipo = b.optString("tipo", "beca"),
                 nombre = b.getString("nombre"),
                 descripcion = b.optString("descripcion"),
                 paises = b.optJSONArray("pais").aLista(),
@@ -57,6 +67,10 @@ fun leerBecasJson(texto: String): ListaBecas {
                 beneficios = b.optString("beneficios"),
                 enlace = b.optString("enlace"),
                 fuente = b.optString("fuente"),
+                localidades = b.optJSONArray("localidades").aLista(),
+                puntajeMinimo = b.optInt("puntajeMinimo"),
+                edadMaxima = b.optInt("edadMaxima"),
+                estratos = b.optJSONArray("estratos").let { e -> List(e?.length() ?: 0) { e!!.getInt(it) } },
             )
         },
     )

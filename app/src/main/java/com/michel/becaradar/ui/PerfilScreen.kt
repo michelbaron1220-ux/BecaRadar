@@ -3,6 +3,7 @@ package com.michel.becaradar.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,18 +17,23 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,10 +42,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.michel.becaradar.R
+import com.michel.becaradar.data.LOCALIDADES
 import com.michel.becaradar.data.Nivel
 import com.michel.becaradar.data.Objetivo
 import com.michel.becaradar.data.Perfil
@@ -56,6 +64,8 @@ fun PerfilScreen(
     var nivel by rememberSaveable { mutableStateOf(actual?.nivel) }
     var objetivo by rememberSaveable { mutableStateOf(actual?.objetivo) }
     var pais by rememberSaveable { mutableStateOf(actual?.pais ?: "Colombia") }
+    var localidad by rememberSaveable { mutableStateOf(actual?.localidad ?: "") }
+    var puntaje by rememberSaveable { mutableStateOf(actual?.puntajeSaber?.takeIf { it > 0 }?.toString() ?: "") }
 
     val completo = carrera.isNotBlank() && pais.isNotBlank() && nivel != null && objetivo != null
 
@@ -97,14 +107,60 @@ fun PerfilScreen(
 
         CampoTexto("País donde vives", pais, KeyboardCapitalization.Words) { pais = it }
 
+        Text("Opcional (para becas de Bogotá)", style = MaterialTheme.typography.titleMedium)
+        MenuLocalidad(localidad) { localidad = it }
+        OutlinedTextField(
+            value = puntaje,
+            onValueChange = { nuevo -> puntaje = nuevo.filter { it.isDigit() }.take(3) },
+            label = { Text("Puntaje Saber 11 (si ya lo tienes)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = MaterialTheme.shapes.medium,
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
         Spacer(Modifier.height(4.dp))
         Button(
-            onClick = { onGuardar(Perfil(carrera.trim(), nivel!!, objetivo!!, pais.trim())) },
+            onClick = {
+                val saber = puntaje.toIntOrNull()?.takeIf { it in 1..500 } ?: 0
+                onGuardar(Perfil(carrera.trim(), nivel!!, objetivo!!, pais.trim(), localidad, saber))
+            },
             enabled = completo,
             shape = MaterialTheme.shapes.extraLarge,
             modifier = Modifier.fillMaxWidth().height(54.dp),
         ) {
             Text(if (actual == null) "Ver mis becas" else "Guardar cambios")
+        }
+    }
+}
+
+// Botón que abre la lista de localidades de Bogotá.
+@Composable
+private fun MenuLocalidad(elegida: String, onElegir: (String) -> Unit) {
+    var abierto by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(
+            onClick = { abierto = true },
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+        ) {
+            Text(
+                if (elegida.isEmpty()) "Localidad de Bogotá donde vives" else "Localidad: $elegida",
+                modifier = Modifier.weight(1f),
+            )
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+            DropdownMenuItem(text = { Text("No vivo en Bogotá / prefiero no decir") }, onClick = {
+                onElegir(""); abierto = false
+            })
+            LOCALIDADES.forEach { nombre ->
+                DropdownMenuItem(text = { Text(nombre) }, onClick = { onElegir(nombre); abierto = false })
+            }
         }
     }
 }

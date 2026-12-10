@@ -1,4 +1,5 @@
-# Ejecuta el recolector de becas todos los días y publica becas.json en GitHub Pages.
+# Ejecuta el recolector de becas todos los días y publica becas.json en GitHub Pages,
+# junto con la versión web instalable (PWA) de la carpeta web/.
 # Si el recolector falla, no se publica nada y se mantiene el último archivo bueno.
 name: Recolector de becas
 
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:        # botón "Run workflow" para ejecutarlo a mano
   push:
     branches: [main]
-    paths: ["recolector/**", ".github/workflows/recolector.yml"]
+    paths: ["recolector/**", "web/**", ".github/workflows/recolector.yml"]
 
 permissions:
   contents: read
@@ -28,6 +29,9 @@ jobs:
 
       - name: Ejecutar el recolector
         run: python3 recolector/recolector.py
+
+      - name: Agregar la página web (PWA)
+        run: cp -r web/. recolector/salida/
 
       - name: Preparar archivos para publicar
         uses: actions/upload-pages-artifact@v3

@@ -7,9 +7,11 @@ Que un estudiante encuentre becas **reales y vigentes** que encajen con su perfi
 Estudiante (bachiller, pregrado o posgrado) en Colombia o Latinoamérica, con poco tiempo.
 
 ## Principios
-- Nada de datos de ejemplo: todas las becas vienen de fuentes oficiales.
+- Nada de datos de ejemplo: todas las becas y cursos son convocatorias reales.
 - La app **no visita páginas web** por su cuenta: solo descarga un archivo JSON ya preparado.
-- Solo se usan fuentes cuyos términos de uso permiten leerlas automáticamente.
+- Fuentes: además de las de datos abiertos, el usuario decidió (dic. 2026) leer también páginas web públicas
+  de convocatorias. Reglas: respetar su robots.txt, 1 visita al día con pausas, mostrar un resumen corto y
+  siempre el enlace a la fuente u oficial. Fase de prueba (sin revisión legal todavía).
 - El perfil de la persona se guarda **solo en el celular** (no hay cuentas ni servidor propio).
 - Cada beca muestra su enlace oficial y el aviso:
   > "Verifica fechas y requisitos en la página oficial antes de postularte."
@@ -19,7 +21,7 @@ Estudiante (bachiller, pregrado o posgrado) en Colombia o Latinoamérica, con po
 ## Arquitectura
 
 ```
-Fuentes oficiales ──► Recolector (GitHub Actions, 1 vez al día) ──► becas.json (GitHub Pages) ──► App Android
+Fuentes ──► Recolector (GitHub Actions, 1 vez al día) ──► becas.json + página web (GitHub Pages) ──► App Android y PWA
 ```
 
 1. **Recolector**: un programa corto en Python (solo con la librería estándar) dentro de la carpeta
@@ -50,6 +52,10 @@ clasificación por nivel/área se hace con palabras clave y puede equivocarse.
 | 4 | **Becas OEA** | Solo página web | Dudoso: permite uso educativo no comercial citando a la OEA, pero se reserva negar permiso | No usar sin permiso escrito |
 | 5 | **ICETEX** | Solo página web | **No**: sus términos prohíben reproducir o copiar contenidos sin autorización | No usar automáticamente (sí se puede mostrar su enlace si aparece en otra fuente) |
 
+| 6 | **Boletín de Oferta Internacional – página web** (bogota.gov.co, sección Educación) | Página web con listado (≈14 páginas) y una página por convocatoria (trae fecha de cierre, categoría, requisitos y URL oficial) | robots.txt lo permite | En uso: becas de muchos países y cursos (Santander, British Council, CAF, FAO…) |
+| 7 | **Noticias de la Alcaldía de Bogotá** (bogota.gov.co, etiquetas "becas", "jovenes-la-e", "cursos-gratuitos", "cursos") | Páginas web de noticias (texto libre) | robots.txt lo permite | En uso: pregrado (Jóvenes a la E, becas por localidad o puntaje) y cursos locales (SENA, etc.). Sin fecha clara → se muestra 45 días |
+| 8 | colombia.com (sección becas) | Página web | robots.txt lo permite | Descartada: casi no publica desde mayo de 2026 |
+
 Créditos obligatorios en la app (pantalla "Acerca de" o pie de la lista): nombre de cada fuente y su licencia.
 
 **Limitaciones de la fuente 1:** mezcla becas con otras convocatorias (subvenciones, premios, cursos), se actualiza
@@ -61,15 +67,18 @@ aprox. una vez al mes, y su columna "Fecha" puede no ser la fecha de cierre. El 
 ## Modelo de datos
 
 ### Beca (lo que trae `becas.json`)
-id, nombre, descripcion, pais, nivel (lista: bachiller/pregrado/posgrado), area (lista), objetivo (lista),
+id, tipo ("beca" o "curso"), nombre, descripcion, pais (lista; "Virtual" para cursos en línea), nivel (lista: bachiller/pregrado/posgrado), area (lista), objetivo (lista),
 fechaCierre (AAAA-MM-DD, puede estar vacía), fechaCierreTexto (texto original de la fuente, ej. "Según programa"), fechaPublicacion, requisitos (lista, puede estar vacía), beneficios,
-enlace (oficial), fuente, licenciaFuente
+enlace (oficial), fuente, licenciaFuente; y solo en fuentes web: articulo (página de donde salió),
+localidades (lista; vacía = toda la ciudad), puntajeMinimo (Saber 11; 0 = no dice), edadMaxima (0 = no dice),
+estratos (lista). Estas condiciones se detectan con palabras clave y pueden equivocarse.
 
 Encabezado del archivo: fechaActualizacion, version, lista de fuentes usadas.
 
 ### Perfil (guardado solo en el celular)
 carrera (texto), nivelEducativo (bachiller | pregrado | posgrado), objetivo (estudiar en el exterior |
-financiar la matrícula | investigación | otro), pais
+financiar la matrícula | investigación | otro), pais; opcionales: localidad de Bogotá y puntaje Saber 11
+(sirven para ordenar: suben las que cumples y bajan las que no).
 
 ---
 
@@ -94,6 +103,18 @@ Se divide en pasos pequeños:
 ### Fase 5 — Checklist de postulación
 - En cada beca guardada, requisitos para marcar como hechos y una barra de progreso.
 - Si la beca no trae requisitos, la persona puede escribir los suyos.
+
+### Fase 6 — Pregrado y cursos (más fuentes)
+- Fuentes 6 y 7 en el recolector; cada convocatoria dice si es beca o curso.
+- Pestañas abajo: Becas, Pregrado, Cursos y Mis becas.
+- Perfil con localidad y puntaje Saber 11 opcionales; el detalle muestra las condiciones detectadas.
+
+### Fase 7 — PWA (versión web instalable)
+- Carpeta `web/` (HTML, CSS y JavaScript sin librerías): mismas pantallas que la app (perfil, Becas, Pregrado,
+  Cursos, Mis becas, detalle, checklist). Perfil, favoritas y checklist se guardan solo en el navegador (localStorage).
+- Se publica en GitHub Pages junto a becas.json: https://michelbaron1220-ux.github.io/BecaRadar/
+- Instalar: iPhone → Safari, Compartir, "Agregar a pantalla de inicio"; Android → botón "Instalar".
+- Funciona sin internet con la última copia (service worker `sw.js` + copia de becas.json).
 
 ---
 

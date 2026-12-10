@@ -21,6 +21,14 @@ fun puntaje(beca: Beca, perfil: Perfil): Int {
     val texto = sinTildes(beca.nombre + " " + beca.descripcion)
     val palabras = sinTildes(perfil.carrera).split(" ", ",", "/").filter { it.length >= 4 }
     if (palabras.any { it in texto }) puntos += 2
+    // Becas solo para una localidad: suben si es la tuya y bajan si no.
+    if (beca.localidades.isNotEmpty() && perfil.localidad.isNotEmpty()) {
+        puntos += if (perfil.localidad in beca.localidades) 3 else -5
+    }
+    // Puntaje mínimo de Saber 11: suben si lo cumples y bajan si no.
+    if (beca.puntajeMinimo > 0 && perfil.puntajeSaber > 0) {
+        puntos += if (perfil.puntajeSaber >= beca.puntajeMinimo) 2 else -5
+    }
     return puntos
 }
 

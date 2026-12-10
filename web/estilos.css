@@ -1,0 +1,197 @@
+/* Estilos de BecaRadar web: mismos colores, letra y formas que la app Android. */
+
+@font-face { font-family: "Nunito"; src: url("fuentes/nunito_regular.ttf"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("fuentes/nunito_semibold.ttf"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("fuentes/nunito_extrabold.ttf"); font-weight: 800; font-display: swap; }
+
+/* Colores (modo claro) */
+:root {
+  --naranja: #FF5A1F;
+  --sobre-naranja: #FFFFFF;
+  --durazno: #FFE9DB;
+  --durazno-texto: #7A2400;
+  --morado: #5425A8;
+  --lila: #EFE7FC;
+  --lila-texto: #34137A;
+  --fondo: #FFF9F4;
+  --tarjeta: #FFFFFF;
+  --texto: #2A1B47;
+  --texto-suave: #6B5E7B;
+  --borde: #E6DCEF;
+  --error-fondo: #FFDAD6;
+  --error-texto: #410002;
+  --sombra: 0 1px 3px rgba(42, 27, 71, .08);
+}
+
+/* Colores (modo oscuro) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --naranja: #FF8A5C;
+    --sobre-naranja: #3A0F00;
+    --durazno: #5E2410;
+    --durazno-texto: #FFE9DB;
+    --morado: #C6B0FF;
+    --lila: #3E1F86;
+    --lila-texto: #EFE7FC;
+    --fondo: #17121F;
+    --tarjeta: #241C30;
+    --texto: #EDE6F5;
+    --texto-suave: #CBBFD9;
+    --borde: #4A3F58;
+    --error-fondo: #93000A;
+    --error-texto: #FFDAD6;
+    --sombra: none;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: "Nunito", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  background: var(--fondo);
+  color: var(--texto);
+}
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 20px calc(96px + env(safe-area-inset-bottom));
+}
+h1, h2, h3 { font-weight: 800; margin: 0; }
+h1 { font-size: 22px; line-height: 30px; }
+h2 { font-size: 20px; }
+h3 { font-size: 17px; }
+p { margin: 0; }
+a { color: var(--morado); }
+.suave { color: var(--texto-suave); }
+.chico { font-size: 13px; }
+.mini { font-size: 12px; font-weight: 600; }
+.pila > * + * { margin-top: 14px; }
+.fila { display: flex; align-items: center; gap: 8px; }
+.crece { flex: 1; min-width: 0; }
+.centro { text-align: center; }
+.icono { width: 22px; height: 22px; fill: currentColor; flex: none; }
+.icono.chico { width: 18px; height: 18px; }
+
+/* Encabezado */
+.logo { height: 36px; display: block; }
+.boton-redondo {
+  border: none; border-radius: 50%; width: 44px; height: 44px;
+  display: grid; place-items: center; cursor: pointer;
+  background: var(--lila); color: var(--lila-texto);
+}
+.boton-icono {
+  border: none; background: none; color: var(--texto-suave); cursor: pointer;
+  width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; flex: none;
+}
+.boton-icono.activo { color: var(--naranja); }
+
+/* Tarjetas */
+.tarjeta {
+  background: var(--tarjeta); border-radius: 24px; padding: 18px; box-shadow: var(--sombra);
+}
+.tarjeta-beca { display: flex; gap: 6px; padding: 16px 6px 16px 18px; cursor: pointer; }
+.tarjeta-beca h3 {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.resumen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.resumen .tarjeta { padding: 16px; }
+.resumen .numero { font-size: 34px; font-weight: 800; line-height: 42px; }
+.durazno { background: var(--durazno); color: var(--durazno-texto); }
+.lila { background: var(--lila); color: var(--lila-texto); }
+.aviso-error { background: var(--error-fondo); color: var(--error-texto); border-radius: 18px; padding: 12px 16px; }
+.aviso-lila { background: var(--lila); color: var(--lila-texto); border-radius: 18px; padding: 14px; font-weight: 800; }
+
+/* Etiquetas de color */
+.etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
+.etiqueta { border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; }
+
+/* Buscador y filtros */
+.buscador {
+  display: flex; align-items: center; gap: 8px; background: var(--tarjeta);
+  border-radius: 32px; padding: 0 16px; height: 52px; box-shadow: var(--sombra); color: var(--texto-suave);
+}
+.buscador input {
+  flex: 1; border: none; outline: none; background: none; font: inherit; color: var(--texto); font-size: 16px;
+}
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+.filtros select {
+  appearance: none; -webkit-appearance: none; font: inherit; font-weight: 600; font-size: 14px;
+  border: none; border-radius: 999px; padding: 8px 30px 8px 14px; cursor: pointer;
+  background: var(--tarjeta) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%236B5E7B' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 8px center / 20px;
+  color: var(--texto); box-shadow: var(--sombra); max-width: 100%;
+}
+.filtros select.elegido {
+  background-color: var(--naranja); color: var(--sobre-naranja);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23FFFFFF' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+}
+
+/* Botones */
+.boton {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  border: none; border-radius: 32px; height: 52px; cursor: pointer; text-decoration: none;
+  background: var(--naranja); color: var(--sobre-naranja); font: inherit; font-weight: 800; font-size: 16px;
+}
+.boton:disabled { opacity: .4; cursor: default; }
+.boton-texto {
+  border: none; background: none; color: var(--naranja); font: inherit; font-weight: 800;
+  cursor: pointer; padding: 8px 4px;
+}
+
+/* Formulario del perfil */
+label.campo { display: block; }
+label.campo span { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.campo input, .campo select {
+  width: 100%; font: inherit; font-size: 16px; color: var(--texto); background: var(--tarjeta);
+  border: 1.5px solid var(--borde); border-radius: 18px; padding: 14px 16px; outline: none;
+}
+.campo input:focus, .campo select:focus { border-color: var(--naranja); }
+.opcion {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; cursor: pointer;
+  background: var(--tarjeta); border: 1.5px solid transparent; border-radius: 18px; padding: 14px 16px;
+  font: inherit; font-weight: 600; color: var(--texto); text-align: left; box-shadow: var(--sombra);
+}
+.opcion + .opcion { margin-top: 8px; }
+.opcion.elegida { background: var(--durazno); color: var(--durazno-texto); border-color: var(--naranja); }
+.mascota { width: 110px; height: 110px; display: block; margin: 0 auto; }
+
+/* Checklist */
+.progreso { height: 10px; border-radius: 99px; background: var(--lila); overflow: hidden; }
+.progreso div { height: 100%; background: var(--naranja); border-radius: 99px; transition: width .2s; }
+.tarea { display: flex; align-items: center; gap: 10px; }
+.tarea input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--naranja); flex: none; }
+.tarea.hecha span { text-decoration: line-through; color: var(--texto-suave); }
+.agregar { display: flex; gap: 8px; }
+.agregar input {
+  flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--texto); background: var(--fondo);
+  border: 1.5px solid var(--borde); border-radius: 32px; padding: 10px 16px; outline: none;
+}
+.agregar button {
+  border: none; border-radius: 50%; width: 46px; height: 46px; flex: none; cursor: pointer;
+  background: var(--naranja); color: var(--sobre-naranja); display: grid; place-items: center;
+}
+.agregar button:disabled { opacity: .4; }
+
+/* Barra de pestañas abajo */
+.barra {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex; justify-content: center; background: var(--tarjeta);
+  box-shadow: 0 -1px 4px rgba(42, 27, 71, .08);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.barra a {
+  flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 0 8px; color: var(--texto-suave); text-decoration: none; font-size: 12px; font-weight: 600;
+}
+.barra a .pildora { padding: 3px 18px; border-radius: 99px; display: grid; place-items: center; }
+.barra a.activa { color: var(--texto); }
+.barra a.activa .pildora { background: var(--durazno); color: var(--durazno-texto); }
+
+/* Mensajes con la mascota (vacío, sin conexión) */
+.mensaje { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; }
+.mensaje img { width: 120px; }
+.mensaje .boton { width: auto; padding: 0 28px; }
+.cargando { width: 40px; height: 40px; border-radius: 50%; border: 4px solid var(--lila); border-top-color: var(--naranja); animation: girar 1s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }

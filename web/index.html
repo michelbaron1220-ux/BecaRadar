@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <!-- BecaRadar en versión web instalable (PWA). Usa el mismo becas.json que la app Android. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BecaRadar</title>
+  <meta name="description" content="Encuentra becas y cursos reales según tu perfil y organiza tu postulación.">
+  <meta name="theme-color" content="#FFF9F4">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="iconos/favicon-32.png">
+  <!-- iPhone: ícono y modo "app" al agregarla a la pantalla de inicio -->
+  <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="BecaRadar">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <main id="pantalla" aria-live="polite"></main>
+  <nav id="barra" class="barra" hidden></nav>
+  <noscript>BecaRadar necesita JavaScript activado.</noscript>
+  <script src="app.js"></script>
+</body>
+</html>

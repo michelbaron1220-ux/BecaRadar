@@ -52,6 +52,7 @@ import com.michel.becaradar.data.ListaBecas
 import com.michel.becaradar.data.Nivel
 import com.michel.becaradar.data.Objetivo
 import com.michel.becaradar.data.Perfil
+import com.michel.becaradar.data.Seccion
 import com.michel.becaradar.data.areasDisponibles
 import com.michel.becaradar.data.filtrar
 import com.michel.becaradar.data.nivelesDisponibles
@@ -71,6 +72,7 @@ fun ListaBecasScreen(
     favoritas: Set<String>,
     onAlternarFavorita: (String) -> Unit,
     modifier: Modifier = Modifier,
+    seccion: Seccion = Seccion.BECAS,
 ) {
     when (estado) {
         EstadoBecas.Cargando -> Box(modifier.fillMaxSize(), Alignment.Center) {
@@ -92,7 +94,7 @@ fun ListaBecasScreen(
             var area by rememberSaveable { mutableStateOf<String?>(null) }
             val filtros = Filtros(texto, pais, nivel, area)
 
-            val todas = estado.lista.becas
+            val todas = remember(estado.lista, seccion) { estado.lista.becas.filter(seccion::incluye) }
             val becas = remember(todas, perfil, filtros) { ordenarPorPerfil(filtrar(todas, filtros), perfil) }
 
             LazyColumn(
@@ -100,14 +102,14 @@ fun ListaBecasScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item { Encabezado(perfil, onEditarPerfil) }
-                item { Resumen(paraTi = todas.size, guardadas = favoritas.size) }
+                item { Encabezado(perfil, seccion, onEditarPerfil) }
+                item { Resumen(seccion.contador, cantidad = todas.size, guardadas = favoritas.size) }
                 if (estado.desdeCopia) item { AvisoSinConexion(onReintentar) }
                 item {
                     OutlinedTextField(
                         value = texto,
                         onValueChange = { texto = it },
-                        placeholder = { Text("Buscar beca por nombre") },
+                        placeholder = { Text("Buscar por nombre") },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         trailingIcon = {
                             if (texto.isNotEmpty()) {
@@ -143,7 +145,7 @@ fun ListaBecasScreen(
                 }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Becas", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        Text(seccion.titulo, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         Text(
                             "${becas.size} de ${todas.size}",
                             style = MaterialTheme.typography.labelMedium,
@@ -154,8 +156,7 @@ fun ListaBecasScreen(
                 if (becas.isEmpty()) {
                     item {
                         Text(
-                            if (filtros.activos) "Ninguna beca coincide con tu búsqueda o filtros."
-                            else "Por ahora no hay becas vigentes. Vuelve a revisar pronto.",
+                            if (filtros.activos) "Nada coincide con tu búsqueda o filtros." else seccion.vacio,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -176,7 +177,7 @@ fun ListaBecasScreen(
 
 // Logo, saludo y botón para editar el perfil.
 @Composable
-private fun Encabezado(perfil: Perfil, onEditarPerfil: () -> Unit) {
+private fun Encabezado(perfil: Perfil, seccion: Seccion, onEditarPerfil: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LogoBecaRadar()
@@ -187,7 +188,7 @@ private fun Encabezado(perfil: Perfil, onEditarPerfil: () -> Unit) {
         }
         Column {
             Text(
-                "¡Hola! Estas becas son para ti",
+                seccion.saludo,
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
@@ -199,12 +200,12 @@ private fun Encabezado(perfil: Perfil, onEditarPerfil: () -> Unit) {
     }
 }
 
-// Dos tarjetas de resumen: cuántas becas hay y cuántas guardaste.
+// Dos tarjetas de resumen: cuántas hay en esta pestaña y cuántas guardaste.
 @Composable
-private fun Resumen(paraTi: Int, guardadas: Int) {
+private fun Resumen(titulo: String, cantidad: Int, guardadas: Int) {
     val colores = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        TarjetaResumen("Becas para ti", paraTi, colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f))
+        TarjetaResumen(titulo, cantidad, colores.primaryContainer, colores.onPrimaryContainer, Modifier.weight(1f))
         TarjetaResumen("Guardadas", guardadas, colores.secondaryContainer, colores.onSecondaryContainer, Modifier.weight(1f))
     }
 }

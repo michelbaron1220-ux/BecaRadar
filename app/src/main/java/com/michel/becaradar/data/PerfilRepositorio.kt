@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +21,8 @@ class PerfilRepositorio(private val context: Context) {
         val NIVEL = stringPreferencesKey("nivel")
         val OBJETIVO = stringPreferencesKey("objetivo")
         val PAIS = stringPreferencesKey("pais")
+        val LOCALIDAD = stringPreferencesKey("localidad")
+        val PUNTAJE_SABER = intPreferencesKey("puntaje_saber")
     }
 
     // Emite el perfil guardado, o null si todavía no hay uno.
@@ -31,7 +34,7 @@ class PerfilRepositorio(private val context: Context) {
         if (carrera == null || nivel == null || objetivo == null || pais == null) {
             null
         } else {
-            Perfil(carrera, nivel, objetivo, pais)
+            Perfil(carrera, nivel, objetivo, pais, datos[Claves.LOCALIDAD] ?: "", datos[Claves.PUNTAJE_SABER] ?: 0)
         }
     }
 
@@ -41,6 +44,8 @@ class PerfilRepositorio(private val context: Context) {
             datos[Claves.NIVEL] = perfil.nivel.clave
             datos[Claves.OBJETIVO] = perfil.objetivo.clave
             datos[Claves.PAIS] = perfil.pais
+            datos[Claves.LOCALIDAD] = perfil.localidad
+            datos[Claves.PUNTAJE_SABER] = perfil.puntajeSaber
         }
     }
 }
