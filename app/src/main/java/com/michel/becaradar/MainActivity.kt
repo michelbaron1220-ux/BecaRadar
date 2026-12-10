@@ -5,10 +5,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,11 +28,13 @@ import androidx.navigation.compose.rememberNavController
 import com.michel.becaradar.data.Perfil
 import com.michel.becaradar.ui.DetalleBecaScreen
 import com.michel.becaradar.ui.ListaBecasScreen
+import com.michel.becaradar.ui.MisBecasScreen
 import com.michel.becaradar.ui.PerfilScreen
 import com.michel.becaradar.ui.theme.BecaRadarTheme
 import com.michel.becaradar.viewmodel.BecasViewModel
 import com.michel.becaradar.viewmodel.EstadoBecas
 import com.michel.becaradar.viewmodel.EstadoPerfil
+import com.michel.becaradar.viewmodel.FavoritasViewModel
 import com.michel.becaradar.viewmodel.PerfilViewModel
 
 class MainActivity : ComponentActivity() {
@@ -61,7 +70,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// Pantallas de becas: "lista" y "detalle/{id}". El botón atrás del celular vuelve a la lista.
+// Pantallas de becas: pestañas "lista" y "misbecas" (barra de abajo) y "detalle/{id}".
+// El botón atrás del celular vuelve a la pantalla anterior.
 @Composable
 private fun NavegacionBecas(
     perfil: Perfil,
@@ -70,28 +80,77 @@ private fun NavegacionBecas(
 ) {
     val becasViewModel: BecasViewModel = viewModel()
     val estadoBecas by becasViewModel.estado.collectAsState()
+    val favoritasViewModel: FavoritasViewModel = viewModel()
+    val favoritas by favoritasViewModel.favoritas.collectAsState()
     val navegador = rememberNavController()
+    val rutaActual = navegador.currentBackStackEntryAsState().value?.destination?.route
+    val abrirBeca = { id: String -> navegador.navigate("detalle/$id") }
 
-    NavHost(navController = navegador, startDestination = "lista", modifier = modifier) {
-        composable("lista") {
-            ListaBecasScreen(
-                estado = estadoBecas,
-                perfil = perfil,
-                onEditarPerfil = onEditarPerfil,
-                onReintentar = becasViewModel::cargar,
-                onAbrirBeca = { id -> navegador.navigate("detalle/$id") },
-            )
+    // Cambia de pestaña sin apilar pantallas y recordando dónde quedó cada una.
+    fun irAPestana(ruta: String) {
+        navegador.navigate(ruta) {
+            popUpTo(navegador.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
         }
-        composable("detalle/{id}") { entrada ->
-            val id = entrada.arguments?.getString("id")
-            val lista = (estadoBecas as? EstadoBecas.Listo)?.lista
-            val beca = lista?.becas?.find { it.id == id }
-            val licencia = lista?.fuentes?.find { it.nombre == beca?.fuente }?.licencia ?: ""
-            DetalleBecaScreen(
-                beca = beca,
-                licenciaFuente = licencia,
-                onVolver = { navegador.popBackStack() },
-            )
+    }
+
+    Scaffold(
+        modifier = modifier,
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            if (rutaActual == "lista" || rutaActual == "misbecas") {
+                NavigationBar(windowInsets = WindowInsets(0)) {
+                    NavigationBarItem(
+                        selected = rutaActual == "lista",
+                        onClick = { irAPestana("lista") },
+                        icon = { Text("☰", fontSize = 20.sp) },
+                        label = { Text("Becas") },
+                    )
+                    NavigationBarItem(
+                        selected = rutaActual == "misbecas",
+                        onClick = { irAPestana("misbecas") },
+                        icon = { Text("♥", fontSize = 20.sp) },
+                        label = { Text("Mis becas (${favoritas.size})") },
+                    )
+                }
+            }
+        },
+    ) { relleno ->
+        NavHost(navController = navegador, startDestination = "lista", modifier = Modifier.padding(relleno)) {
+            composable("lista") {
+                ListaBecasScreen(
+                    estado = estadoBecas,
+                    perfil = perfil,
+                    onEditarPerfil = onEditarPerfil,
+                    onReintentar = becasViewModel::cargar,
+                    onAbrirBeca = abrirBeca,
+                    favoritas = favoritas,
+                    onAlternarFavorita = favoritasViewModel::alternar,
+                )
+            }
+            composable("misbecas") {
+                MisBecasScreen(
+                    estado = estadoBecas,
+                    favoritas = favoritas,
+                    onAbrirBeca = abrirBeca,
+                    onAlternarFavorita = favoritasViewModel::alternar,
+                    onQuitar = favoritasViewModel::quitar,
+                )
+            }
+            composable("detalle/{id}") { entrada ->
+                val id = entrada.arguments?.getString("id")
+                val lista = (estadoBecas as? EstadoBecas.Listo)?.lista
+                val beca = lista?.becas?.find { it.id == id }
+                val licencia = lista?.fuentes?.find { it.nombre == beca?.fuente }?.licencia ?: ""
+                DetalleBecaScreen(
+                    beca = beca,
+                    licenciaFuente = licencia,
+                    esFavorita = id in favoritas,
+                    onAlternarFavorita = { if (id != null) favoritasViewModel.alternar(id) },
+                    onVolver = { navegador.popBackStack() },
+                )
+            }
         }
     }
 }

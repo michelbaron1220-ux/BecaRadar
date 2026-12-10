@@ -33,7 +33,7 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
 
 ## Estado actual
 (Actualiza esta sección al terminar cada fase)
-- Fase actual: 4 (favoritas "Mis becas")
+- Fase actual: 5 (checklist de postulación)
 - Hecho: proyecto creado; SPEC.md v2 aprobado; Fase 1A terminada: el recolector corre a diario en GitHub Actions
   y publica https://michelbaron1220-ux.github.io/BecaRadar/becas.json (repo público michelbaron1220-ux/BecaRadar, rama main).
 - Fase 1B terminada y probada en el emulador: formulario de perfil guardado con DataStore + PerfilViewModel;
@@ -48,3 +48,6 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
   ListaBecasScreen). Recolector con 2 fuentes: Bogotá (4 vigentes) + Erasmus Mundus RSS (solo los 30 más recientes,
   1 visita/día; el servidor responde 429 si se le pide mucho → el recolector reintenta). Ids estables ("bog-"/"em-" + hash),
   necesarios para guardar favoritas.
+- Fase 4 terminada y probada: favoritas (set de ids en DataStore "favoritas", `FavoritasViewModel`), corazón ♡/♥
+  (`ui/Componentes.kt`: TarjetaBeca + BotonFavorita), pestañas abajo "Becas"/"Mis becas" (rutas "lista"/"misbecas"),
+  aviso y botón para quitar favoritas que ya no vienen en becas.json. Íconos con símbolos de texto (sin librería de íconos).

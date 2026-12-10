@@ -3,6 +3,8 @@ package com.michel.becaradar.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,12 +37,19 @@ import com.michel.becaradar.ui.theme.BecaRadarTheme
 fun DetalleBecaScreen(
     beca: Beca?,
     licenciaFuente: String,
+    esFavorita: Boolean,
+    onAlternarFavorita: () -> Unit,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        TextButton(onClick = onVolver, modifier = Modifier.padding(start = 8.dp)) {
-            Text("← Volver")
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        ) {
+            TextButton(onClick = onVolver) { Text("← Volver") }
+            Spacer(Modifier.weight(1f))
+            if (beca != null) BotonFavorita(esFavorita, onAlternarFavorita)
         }
         if (beca == null) {
             Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
@@ -136,6 +145,8 @@ private fun DetalleBecaScreenPreview() {
                 enlace = "https://bogota.gov.co", fuente = "Boletín de Bogotá",
             ),
             licenciaFuente = "CC BY-SA 4.0",
+            esFavorita = true,
+            onAlternarFavorita = {},
             onVolver = {},
         )
     }

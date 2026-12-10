@@ -11,10 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.michel.becaradar.data.Beca
@@ -59,6 +55,8 @@ fun ListaBecasScreen(
     onEditarPerfil: () -> Unit,
     onReintentar: () -> Unit,
     onAbrirBeca: (String) -> Unit,
+    favoritas: Set<String>,
+    onAlternarFavorita: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (estado) {
@@ -130,7 +128,14 @@ fun ListaBecasScreen(
                         )
                     }
                 }
-                items(becas, key = { it.id }) { beca -> TarjetaBeca(beca) { onAbrirBeca(beca.id) } }
+                items(becas, key = { it.id }) { beca ->
+                    TarjetaBeca(
+                        beca = beca,
+                        esFavorita = beca.id in favoritas,
+                        onAlternarFavorita = { onAlternarFavorita(beca.id) },
+                        onClick = { onAbrirBeca(beca.id) },
+                    )
+                }
                 item { Creditos(estado.lista.fuentes) }
             }
         }
@@ -205,28 +210,6 @@ private fun Encabezado(
 }
 
 @Composable
-private fun TarjetaBeca(beca: Beca, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                beca.nombre,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text("País: ${textoPaises(beca)}")
-            Text("Nivel: ${textoNiveles(beca)}")
-            Text(textoFecha(beca), fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-@Composable
 private fun Creditos(fuentes: List<Fuente>) {
     Text(
         "Fuente: " + fuentes.joinToString { "${it.nombre} (${it.licencia})" },
@@ -253,6 +236,8 @@ private fun ListaBecasScreenPreview() {
             onEditarPerfil = {},
             onReintentar = {},
             onAbrirBeca = {},
+            favoritas = setOf("bog-0001"),
+            onAlternarFavorita = {},
         )
     }
 }
