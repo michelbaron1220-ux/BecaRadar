@@ -33,7 +33,7 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
 
 ## Estado actual
 (Actualiza esta sección al terminar cada fase)
-- Fase actual: 5 (checklist de postulación)
+- Fase actual: MVP completo (fases 1–5 terminadas y probadas). Lo siguiente requiere acordarlo y actualizar SPEC.md.
 - Hecho: proyecto creado; SPEC.md v2 aprobado; Fase 1A terminada: el recolector corre a diario en GitHub Actions
   y publica https://michelbaron1220-ux.github.io/BecaRadar/becas.json (repo público michelbaron1220-ux/BecaRadar, rama main).
 - Fase 1B terminada y probada en el emulador: formulario de perfil guardado con DataStore + PerfilViewModel;
@@ -51,3 +51,7 @@ El plan completo (fuentes, modelo de datos, fases) está en `SPEC.md`. Léelo an
 - Fase 4 terminada y probada: favoritas (set de ids en DataStore "favoritas", `FavoritasViewModel`), corazón ♡/♥
   (`ui/Componentes.kt`: TarjetaBeca + BotonFavorita), pestañas abajo "Becas"/"Mis becas" (rutas "lista"/"misbecas"),
   aviso y botón para quitar favoritas que ya no vienen en becas.json. Íconos con símbolos de texto (sin librería de íconos).
+- Fase 5 terminada y probada: checklist por beca guardada (DataStore "checklist", clave "beca_<id>" con JSON de tareas;
+  si no existe, usa los requisitos de la beca), `ChecklistViewModel`, `ui/ChecklistSeccion.kt` con barra de progreso,
+  mostrado en el detalle solo si la beca es favorita. Al quitar una favorita su checklist se conserva.
+- Pendiente conocido: países "No indicado" en becas de Bogotá (mejorar palabras clave del recolector).

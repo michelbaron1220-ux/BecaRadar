@@ -19,6 +19,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,12 +27,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.michel.becaradar.data.Perfil
+import com.michel.becaradar.ui.ChecklistSeccion
 import com.michel.becaradar.ui.DetalleBecaScreen
 import com.michel.becaradar.ui.ListaBecasScreen
 import com.michel.becaradar.ui.MisBecasScreen
 import com.michel.becaradar.ui.PerfilScreen
 import com.michel.becaradar.ui.theme.BecaRadarTheme
 import com.michel.becaradar.viewmodel.BecasViewModel
+import com.michel.becaradar.viewmodel.ChecklistViewModel
 import com.michel.becaradar.viewmodel.EstadoBecas
 import com.michel.becaradar.viewmodel.EstadoPerfil
 import com.michel.becaradar.viewmodel.FavoritasViewModel
@@ -82,6 +85,7 @@ private fun NavegacionBecas(
     val estadoBecas by becasViewModel.estado.collectAsState()
     val favoritasViewModel: FavoritasViewModel = viewModel()
     val favoritas by favoritasViewModel.favoritas.collectAsState()
+    val checklistViewModel: ChecklistViewModel = viewModel()
     val navegador = rememberNavController()
     val rutaActual = navegador.currentBackStackEntryAsState().value?.destination?.route
     val abrirBeca = { id: String -> navegador.navigate("detalle/$id") }
@@ -149,6 +153,18 @@ private fun NavegacionBecas(
                     esFavorita = id in favoritas,
                     onAlternarFavorita = { if (id != null) favoritasViewModel.alternar(id) },
                     onVolver = { navegador.popBackStack() },
+                    checklist = {
+                        if (beca != null) {
+                            val tareas by remember(beca) { checklistViewModel.tareas(beca) }
+                                .collectAsState(initial = emptyList())
+                            ChecklistSeccion(
+                                tareas = tareas,
+                                onAlternar = { i -> checklistViewModel.alternar(beca, i) },
+                                onAgregar = { texto -> checklistViewModel.agregar(beca, texto) },
+                                onBorrar = { i -> checklistViewModel.borrar(beca, i) },
+                            )
+                        }
+                    },
                 )
             }
         }

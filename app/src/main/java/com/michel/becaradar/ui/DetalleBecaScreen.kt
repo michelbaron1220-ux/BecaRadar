@@ -41,6 +41,7 @@ fun DetalleBecaScreen(
     onAlternarFavorita: () -> Unit,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    checklist: @Composable () -> Unit = {}, // se muestra solo si la beca está guardada
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -91,6 +92,15 @@ fun DetalleBecaScreen(
             }
 
             BotonPaginaOficial(beca.enlace)
+
+            if (esFavorita) {
+                checklist()
+            } else {
+                Text(
+                    "Guarda esta beca con ♡ para armar tu checklist de postulación.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
 
             Text(
                 "Fuente: ${beca.fuente} ($licenciaFuente)",
