@@ -1,4 +1,4 @@
-gpackage com.michel.becaradar
+package com.michel.becaradar
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity

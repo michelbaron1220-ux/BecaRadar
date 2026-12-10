@@ -1,0 +1,46 @@
+# Ejecuta el recolector de becas todos los días y publica becas.json en GitHub Pages.
+# Si el recolector falla, no se publica nada y se mantiene el último archivo bueno.
+name: Recolector de becas
+
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 11:00 UTC = 6:00 a. m. hora de Colombia
+  workflow_dispatch:        # botón "Run workflow" para ejecutarlo a mano
+  push:
+    branches: [main]
+    paths: ["recolector/**", ".github/workflows/recolector.yml"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  recolectar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Ejecutar el recolector
+        run: python3 recolector/recolector.py
+
+      - name: Preparar archivos para publicar
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: recolector/salida
+
+  publicar:
+    needs: recolectar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: despliegue
+        uses: actions/deploy-pages@v4

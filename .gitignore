@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Archivo generado por el recolector (lo publica GitHub Actions)
+recolector/salida/
